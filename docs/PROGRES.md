@@ -17,7 +17,8 @@ Formatnya:
   - Daftar WO terbaru di Dashboard Web SUM kini hanya menampilkan WO yang dibuat pada bulan berjalan, mengikuti cakupan statistik dashboard.
   - Antrean pending tetap mencakup semua periode agar WO lama yang belum selesai tidak tersembunyi. Statistik dan leaderboard sudah memakai bulan berjalan.
 - Uji: `node --check workers/sum/src/index.js`, `node --check workers/sum/src/ui-dashboard-transform.js`, `$env:DATABASE_URL='postgresql://test:test@127.0.0.1:5433/test'; npx vitest run tests/sumUiDashboard.test.ts` **2/2 lulus**, Wrangler SUM dry-run, dan `git diff --check` lulus.
-- Belum selesai / berikutnya: ini membatasi tampilan WO terbaru, bukan baris yang dibaca dari cermin. Pemindaian riwayat penuh tetap perlu optimasi query terpisah (BUG-DICATAT #41). Perubahan ini akan dibagikan secara selektif di branch `staging`; belum di-deploy ke Cloudflare produksi. Berkas environment dan artefak lokal lain tidak disertakan.
+- Push: commit `785ec87` dibagikan ke `origin/staging` dengan hanya empat berkas perubahan dashboard, tes, dan progres. Tidak di-deploy ke Cloudflare produksi; berkas environment dan artefak lokal lain tidak disertakan.
+- Belum selesai / berikutnya: ini membatasi tampilan WO terbaru, bukan baris yang dibaca dari cermin. Pemindaian riwayat penuh tetap perlu optimasi query terpisah (BUG-DICATAT #41).
 
 ### 2026-12-04 · Aurakha (+ Copilot) · sum
 - Berubah:
