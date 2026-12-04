@@ -11,6 +11,11 @@ workers_dev = true
 # Akun Cloudflare kawanabadigrup. Dikunci supaya deploy tidak pernah nyasar ke akun lain.
 account_id = "9273ece6d47a3bb103159295c10ce9e6"
 
+services = [
+  { binding = "RUMAH_KMBBUPR", service = "abadiops-kmbbupr" },
+  { binding = "RUMAH_KMBPROJEK", service = "abadiops-porject-kmb" }
+]
+
 # abadiops.com dipindah ke Worker ini lewat dashboard, SESUDAH pintu terbukti berjalan
 # (lihat docs/PROGRES.md). Jangan menambah `routes` di sini sebelum itu.
 
@@ -48,8 +53,6 @@ RUMAH = [
   { kode = "kmbbupr", nama = "KMB Projek BUPR", gas = "https://script.google.com/macros/s/AKfycbykSslm5SFzAHRGJRLApDVNvR2JvZzW_Y3JEazdXaISJxADGlXwEWXHNg9pwpr4SJ73/exec", alamat = "https://kmbbupr.abadiops.com/", web = "https://script.google.com/macros/s/AKfycbykSslm5SFzAHRGJRLApDVNvR2JvZzW_Y3JEazdXaISJxADGlXwEWXHNg9pwpr4SJ73/exec" },
   # Rumah LATIHAN (uji kering prosedur Mulai/Kembali di produksi, 15 Nov 2026; workers/bersama/profil-rumah.js):
   # data = salinan spreadsheet, GAS = titik tiruan di Worker latihan. Tidak ikut mengenali token pengguna.
-  { kode = "latihan_kmbbupr", nama = "KMB Projek BUPR (LATIHAN)", gas = "https://latihan-kmbbupr.abadiops.com/gas-tiruan", alamat = "https://latihan-kmbbupr.abadiops.com/", web = "https://latihan-kmbbupr.abadiops.com/gas-tiruan" },
-  { kode = "latihan_kmbprojek", nama = "KMB Projek (LATIHAN)", gas = "https://latihan-kmbprojek.abadiops.com/gas-tiruan", alamat = "https://latihan-kmbprojek.abadiops.com/", web = "https://latihan-kmbprojek.abadiops.com/gas-tiruan" },
   { kode = "latihan_kmbtra", nama = "KMB TRA (LATIHAN)", gas = "https://latihan-kmbtra.abadiops.com/gas-tiruan", alamat = "https://latihan-kmbtra.abadiops.com/", web = "https://latihan-kmbtra.abadiops.com/gas-tiruan" },
   { kode = "latihan_sum", nama = "SUM (LATIHAN)", gas = "https://latihan-sum.abadiops.com/gas-tiruan", alamat = "https://latihan-sum.abadiops.com/", web = "https://latihan-sum.abadiops.com/gas-tiruan" },
 ]

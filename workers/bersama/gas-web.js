@@ -4,10 +4,13 @@
 
 // google.script.run.withSuccessHandler(f).withFailureHandler(g).withUserObject(o).namaFungsi(...args)
 // dikirim ke POST <urlRun> sebagai {fn, args}; jawabannya {ok, hasil} atau {ok: false, error}.
-export function skripGoogleScript(urlRun, labelSite = '') {
+export function skripGoogleScript(urlRun, labelSite = '', opsi = {}) {
+  const activeSite = (opsi && opsi.activeSite) || '';
   return `<script>
 (function () {
   var URL_RUN = ${JSON.stringify(urlRun)};
+  window.ABADI_ACTIVE_SITE = window.ABADI_ACTIVE_SITE || ${JSON.stringify(activeSite)};
+  window.ABADI_WO_SITES = window.ABADI_WO_SITES || {};
   function pelari(sukses, gagal, objek) {
     return new Proxy({}, { get: function (_, nama) {
       if (typeof nama !== 'string') return undefined;
@@ -16,7 +19,12 @@ export function skripGoogleScript(urlRun, labelSite = '') {
       if (nama === 'withUserObject') return function (o) { return pelari(sukses, gagal, o); };
       return function () {
         var args = Array.prototype.slice.call(arguments);
-        fetch(URL_RUN, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: nama, args: args }) })
+        var woSites = window.ABADI_WO_SITES || {};
+        var woId = (args[0] && typeof args[0] === 'object' && args[0].wo_id) ? args[0].wo_id
+          : (typeof args[0] === 'string' && woSites[args[0]] ? args[0] : '');
+        var targetSite = (woId && woSites[woId]) || window.ABADI_ACTIVE_SITE || '';
+        var payload = targetSite ? { fn: nama, args: args, site: targetSite } : { fn: nama, args: args };
+        fetch(URL_RUN, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
           .then(function (r) { return r.json(); })
           .then(function (j) {
             if (j && j.ok) { if (sukses) sukses(j.hasil, objek); }
@@ -75,14 +83,24 @@ export function skripGoogleScript(urlRun, labelSite = '') {
     } catch (_) {}
     return '';
   }
+  function tambahkanParamTautan(h, tok) {
+    var out = h;
+    if (tok && !/token(=|%3d)/i.test(out)) {
+      out += (out.indexOf('?') !== -1 ? '&' : '?') + 'token=' + encodeURIComponent(tok);
+    }
+    var activeSite = window.ABADI_ACTIVE_SITE || '';
+    if (activeSite && !/[?&]site=/i.test(out) && !/page=approvals/i.test(out)) {
+      out += (out.indexOf('?') !== -1 ? '&' : '?') + 'site=' + encodeURIComponent(activeSite);
+    }
+    return out;
+  }
   function pasangTokenTautan() {
     var tok = ambilTokenAktif();
-    if (!tok) return;
     var links = document.querySelectorAll('a[href*="/web"], a[href^="?"], a[href*="?page="]');
     for (var i = 0; i < links.length; i++) {
       var h = links[i].getAttribute('href') || '';
-      if (!h || /token(=|%3d)/i.test(h) || h === '#' || h.indexOf('javascript:') === 0) continue;
-      links[i].setAttribute('href', h + (h.indexOf('?') !== -1 ? '&' : '?') + 'token=' + encodeURIComponent(tok));
+      if (!h || h === '#' || h.indexOf('javascript:') === 0) continue;
+      links[i].setAttribute('href', tambahkanParamTautan(h, tok));
     }
   }
   if (document.readyState === 'loading') {
@@ -94,10 +112,9 @@ export function skripGoogleScript(urlRun, labelSite = '') {
     var a = e.target && e.target.closest ? e.target.closest('a') : null;
     if (!a) return;
     var h = a.getAttribute('href') || '';
-    if (!h || /token(=|%3d)/i.test(h) || h === '#' || h.indexOf('javascript:') === 0) return;
+    if (!h || h === '#' || h.indexOf('javascript:') === 0) return;
     if (h.indexOf('?page=') !== -1 || h.indexOf('/web') !== -1 || h.charAt(0) === '?') {
-      var tok = ambilTokenAktif();
-      if (tok) a.setAttribute('href', h + (h.indexOf('?') !== -1 ? '&' : '?') + 'token=' + encodeURIComponent(tok));
+      a.setAttribute('href', tambahkanParamTautan(h, ambilTokenAktif()));
     }
   }, true);
 })();

@@ -35,7 +35,7 @@
     },
     "gas": {
       "script": "1k_A_KERx8GJAamYu8SJ4ef1ddla1B3VYAao8w6XEuGs-P7XvA6uRnGll",
-      "versi": 199,
+      "versi": 201,
       "peralihan": "maintenance",
       "jalan_kembali_siap": true,
       "pemicu": [{ "fungsi": "cleanupProcessedOps", "jam": 3 }, { "fungsi": "penjagaOtomatis", "jam": 6 }, { "fungsi": "penjagaOtomatis", "jam": 18 }],
@@ -60,14 +60,12 @@
       ["tyreman", "Tyreman"]
     ],
     "posisi": [
+      "tyreman_helper",
       "junior",
-      "middle mekanik",
+      "tyreman",
       "senior",
       "advisor",
-      "lead mekanik",
-      "tyreman",
       "tyreman_senior",
-      "tyreman_helper",
       "-"
     ],
     "grade": [
@@ -99,18 +97,37 @@
         "Config_Units": ["unit_factor"],
         "Config_Components": ["base_points", "target_hours"],
         "Config_Jobs_Field": ["base_point", "plan_hours"],
-        "Config_Mechanics": ["grade"]
+        "Config_Mechanics": ["position"]
       }
     },
     "gas": {
       "script": "17sBKK-x3qXzL7tRlejsXE1kQXGwF-CQtCoCdhA4ZWE4_E2NSq0ZUwtqo",
-      "versi": 299,
+      "versi": 301,
       "peralihan": "maintenance",
       "jalan_kembali_siap": true,
       "pemicu": [{ "fungsi": "cleanupProcessedOps", "jam": 2 }, { "fungsi": "cleanupKirimanWeb", "jam": 2 }, { "fungsi": "penjagaOtomatis", "jam": 6 }, { "fungsi": "penjagaOtomatis", "jam": 18 }],
       "aksi_worker": ["ping", "pull_my_wos", "pull_create_refs", "pull_pending", "pull_active", "pull_approved", "pull_rejected", "pull_transfers", "pull_monitoring", "pull_monitoring_daftar", "pull_tyre_form", "pull_wo_detail", "debug_raw_wos", "get_vapid_key"],
       "aksi_tulis_worker": ["submit_work", "create_wo", "approve_l1", "approve_l2", "save_override", "reject", "kembalikan_ke_mekanik", "cancel_wo", "request_transfer", "approve_transfer", "reject_transfer", "report_expired", "reopen_expired", "save_push_sub"],
       "sheet_dasar": ["ApiTokens", "Config_Mechanics"],
+      "sheet_per_aksi": {
+        "api:pull_create_refs": ["Config_Units", "Config_Components", "Config_Jobs_Field", "Config_Jobs_Workshop", "Config_BaseSettings"],
+        "api:pull_my_wos": ["WorkOrderTeam", "WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_BaseSettings", "WoDetailTyreInspeksi", "WoDetailTyreRemoveInstal", "WoDetailTyreRepair"],
+        "api:pull_pending": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Config_BaseSettings", "WoDetailTyreInspeksi", "WoDetailTyreRemoveInstal", "WoDetailTyreRepair"],
+        "api:pull_active": ["WorkOrders", "WorkOrderTeam", "Config_Components", "Config_Units", "Config_BaseSettings"],
+        "api:pull_approved": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals", "MechanicPoints"],
+        "api:pull_rejected": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals"],
+        "api:pull_transfers": ["WorkOrders", "WorkOrderTeam", "Config_Units"],
+        "api:pull_monitoring": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "MechanicPoints", "ScoringSnapshots", "Config_BaseSettings"],
+        "web:": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "Config_Jobs_Field", "Config_Jobs_Workshop", "MechanicPoints"],
+        "web:dashboard": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "Config_Jobs_Field", "Config_Jobs_Workshop", "MechanicPoints"],
+        "web:approvals": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "WorkOrderTeam", "Config_BaseSettings", "Config_Jobs_Field", "Config_Jobs_Workshop"],
+        "web:reports": ["WorkOrders", "WorkOrders_Archive"],
+        "web:create": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "Config_BaseSettings"],
+        "web:mechanic": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_BaseSettings"],
+        "web:teknis": ["WorkOrders", "WorkOrders_Archive"],
+        "web:hm": ["WorkOrders", "WorkOrders_Archive", "Config_Units"],
+        "web:km": ["WorkOrders", "WorkOrders_Archive", "Config_Units"]
+      },
       "sheet_tidak_dimuat": ["ProcessedOps", "AuditLogs"],
       "sheet_jarang_tulis": { "ProcessedOps": "op_id", "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } }
     }
@@ -127,12 +144,12 @@
       ["vessel", "Vessel"]
     ],
     "posisi": [
+      "tyreman_helper",
       "junior",
-      "middle mekanik",
+      "tyreman",
       "senior",
       "advisor",
-      "lead mekanik",
-      "tyreman_helper",
+      "tyreman_senior",
       "-"
     ],
     "grade": [
@@ -161,7 +178,7 @@
         "Config_Components": ["base_point", "plan_hours"],
         "Config_Jobs_Field": ["base_point", "plan_hours"],
         "Config_Jobs_Workshop": ["base_point", "plan_hours"],
-        "Config_Mechanics": ["grade"]
+        "Config_Mechanics": ["position"]
       }
     },
     "gas": {
@@ -189,12 +206,12 @@
       ["vessel", "Vessel"]
     ],
     "posisi": [
+      "tyreman_helper",
       "junior",
-      "middle mekanik",
+      "tyreman",
       "senior",
       "advisor",
-      "lead mekanik",
-      "tyreman_helper",
+      "tyreman_senior",
       "-"
     ],
     "grade": [
@@ -223,7 +240,7 @@
         "Config_Components": ["base_point", "plan_hours"],
         "Config_Jobs_Field": ["base_point", "plan_hours"],
         "Config_Jobs_Workshop": ["base_point", "plan_hours"],
-        "Config_Mechanics": ["grade"]
+        "Config_Mechanics": ["position"]
       }
     },
     "gas": {

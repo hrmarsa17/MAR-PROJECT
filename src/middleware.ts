@@ -20,12 +20,8 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/masuk', req.url));
   }
 
-  if (sistem === 'KMB' || sistem === 'SUM') {
-    if (!PKMB_ROUTES.some(r => pathname.startsWith(r))) {
-      return NextResponse.next();
-    }
-    return NextResponse.redirect(new URL('/masuk', req.url));
-  }
+  // Seluruh tenant yang memiliki token valid (KMB, SUM, PKMB) diizinkan mengakses rute aplikasi Web React.
+  return NextResponse.next();
 
   return NextResponse.next();
 }

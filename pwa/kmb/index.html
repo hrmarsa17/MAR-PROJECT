@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-  <meta name="theme-color" content="#2563EB">
+  <meta name="theme-color" content="#4F633F">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon-192.png">
   <!-- iOS: dukungan Add to Home Screen (Safari tidak baca manifest sepenuhnya) -->
@@ -20,11 +20,12 @@
     :root{
       --bg:#F8FAFC;--bg-secondary:#F3F4F6;--card:#FFFFFF;--border:#E5E7EB;
       --text:#111827;--text-secondary:#6B7280;--text-disabled:#9CA3AF;
-      --primary:#2563EB;--primary-hover:#1D4ED8;--primary-soft:#EFF6FF;
+      --primary:#4F633F;--primary-hover:#384B2B;--primary-active:#223215;
+      --primary-soft:#EEFEDA;--primary-container:#D2E9BB;
       --success:#10B981;--warning:#F59E0B;--error:#EF4444;
       --input-border:#D1D5DB;--radius:16px;--radius-sm:10px;
       --shadow:0 4px 12px rgba(0,0,0,.05);--shadow-hover:0 8px 24px rgba(0,0,0,.08);
-      --focus-ring:0 0 0 3px rgba(37,99,235,.25);
+      --focus-ring:0 0 0 3px rgba(79,99,63,.25);
     }
     *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
     body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
@@ -33,7 +34,12 @@
     .dot{width:9px;height:9px;border-radius:50%;background:var(--error)}
     .net{font-size:11px;color:var(--text-secondary)}
     .logoutBtn{font-size:11px;color:var(--text-secondary);background:var(--card);border:1px solid var(--border);border-radius:8px;padding:4px 10px;cursor:pointer}
-    .wrap{padding:16px;max-width:560px;margin:0 auto}
+    .wrap{padding:16px;max-width:580px;margin:0 auto;transition:max-width 0.2s ease}
+    @media (min-width: 900px){
+      .wrap{max-width:920px}
+      .bulk-floating-bar{max-width:920px !important}
+      #bulkConfirmModal .sheet{max-width:920px !important}
+    }
     .tabBar{display:none;gap:6px;margin-bottom:14px;background:var(--bg-secondary);border-radius:12px;overflow:hidden;border:1px solid var(--border);padding:4px}
     .tab{flex:1;text-align:center;padding:10px 4px;font-size:13px;font-weight:700;color:var(--text-secondary);cursor:pointer;border:none;background:none;border-radius:8px}
     .tab.active{background:var(--primary);color:#fff}
@@ -45,7 +51,7 @@
     .err{border-color:#FECACA;background:#FEF2F2;font-size:12px;color:#DC2626}
     .big{display:block;width:100%;margin-top:10px;padding:13px;font-size:15px;font-weight:700;color:#fff;background:var(--primary);border:0;border-radius:var(--radius-sm);cursor:pointer}
     .big:hover{background:var(--primary-hover)}
-    .big:active{transform:scale(0.98)}
+    .big:active{background:var(--primary-active);transform:scale(0.98)}
     .big.danger{background:var(--error);color:#fff}
     .big.secondary{background:var(--card);color:var(--text);border:1px solid var(--border)}
     .mini{padding:6px 11px;font-size:12px;border:0;border-radius:8px;background:var(--primary);color:#fff;font-weight:700;margin-top:5px;cursor:pointer}
@@ -119,7 +125,7 @@
        jejak baris mana yang sedang dia kerjakan — timer, tombol, dan nomor WO
        tiap baris jadi terlihat menyatu. Tiap baris diberi kotak sendiri. */
     .grupHead{background:var(--primary-soft);border:1px solid var(--border);
-              border-left:4px solid #0f766e;border-radius:var(--radius-sm);padding:11px 12px;margin-bottom:10px}
+              border-left:4px solid var(--primary);border-radius:var(--radius-sm);padding:11px 12px;margin-bottom:10px}
     .woLine{background:var(--bg-secondary);border:1px solid var(--border);
             border-radius:var(--radius-sm);padding:12px;margin-bottom:10px}
     .woLine:last-of-type{margin-bottom:12px}
@@ -257,6 +263,499 @@
   .monSek { font-weight:800; font-size:13px; margin:12px 0 4px; }
   .monBaris { display:grid; grid-template-columns:110px 1fr; gap:2px 8px; font-size:13px; margin:2px 0; }
   .monBaris span:first-child { color:#6b7280; }
+  </style>
+  <style id="kmb-projek-bulk">
+    /* ── COMPACT LIST VIEW WITH EXPANDABLE DETAIL ── */
+    .compact-wo-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      transition: all 0.2s ease;
+      overflow: hidden;
+    }
+    .compact-wo-item.selected-wo-card {
+      border: 2px solid var(--primary) !important;
+      background: var(--primary-soft) !important;
+      box-shadow: 0 4px 14px rgba(79, 99, 63, 0.22) !important;
+    }
+    .compact-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px 12px;
+      flex-wrap: wrap;
+      padding: 9px 12px;
+      background: #F8FAFC;
+      border-bottom: 1px solid var(--border);
+    }
+    .compact-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .compact-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
+    .compact-card-body {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px 14px;
+      padding: 10px 14px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s ease;
+      background: var(--card);
+    }
+    .compact-card-body:hover {
+      background: rgba(79, 99, 63, 0.03);
+    }
+    .c-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 12px;
+      min-width: 0;
+    }
+    .c-cell-k {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 2px;
+    }
+    .c-wo-num {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.2px;
+    }
+    .c-wo-time {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .c-badges-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+    }
+    .c-badge-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+    .c-badge-warn {
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #FCD34D;
+    }
+    .c-badge-rev {
+      background: #EDE9FE;
+      color: #5B21B6;
+      border: 1px solid #DDD6FE;
+    }
+    .c-badge-mech {
+      background: #FEE2E2;
+      color: #991B1B;
+      border: 1px solid #FECACA;
+    }
+    .c-badge-grp {
+      background: #E0E7FF;
+      color: #3730A3;
+      border: 1px solid #C7D2FE;
+    }
+    .c-unit-title {
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .c-job-name {
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .c-sub-info {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .c-duration-text {
+      font-weight: 700;
+      color: var(--text);
+    }
+    .c-team-summary {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .btn-detail-toggle {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .btn-detail-toggle:hover {
+      background: var(--border);
+    }
+    .btn-act-approve {
+      background: #10B981;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(16,185,129,0.3);
+      transition: all 0.15s;
+    }
+    .btn-act-approve:hover {
+      background: #059669;
+    }
+    .btn-act-approve:active {
+      transform: scale(0.96);
+    }
+    .btn-act-icon {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .btn-act-icon:hover {
+      background: var(--bg-secondary);
+    }
+    .btn-act-icon.danger {
+      color: #EF4444;
+      border-color: #FECACA;
+    }
+    .btn-act-icon.danger:hover {
+      background: #FEF2F2;
+    }
+
+    /* Expandable Detail Pane */
+    .compact-detail-pane {
+      display: none;
+      border-top: 1px solid var(--border);
+      background: #FAFDF7;
+      padding: 14px 16px;
+      font-size: 12px;
+      animation: fadeInDetail 0.2s ease;
+    }
+    @keyframes fadeInDetail {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .detail-section-box {
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .detail-section-box.warn {
+      background: #FFFBEB;
+      border: 1px solid #FDE68A;
+      color: #92400E;
+    }
+    .detail-section-box.ok {
+      background: #F0FDF4;
+      border: 1px solid #BBF7D0;
+      color: #166534;
+    }
+    .detail-section-box.info {
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      color: #1E40AF;
+    }
+    .detail-grid-specs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .spec-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .spec-k {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .spec-v {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .detail-team-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .team-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .team-table th {
+      text-align: left;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border);
+      padding: 4px 6px;
+    }
+    .team-table td {
+      padding: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tyre-ap { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
+    .tyre-ap th { background: #F8FAFC; border: 1px solid var(--border); padding: 4px 6px; color: var(--text-secondary); font-weight: 700; font-size: 10px; text-transform: uppercase; }
+    .tyre-ap td { border: 1px solid var(--border); padding: 4px 6px; text-align: center; }
+    .tyre-ap td.pos { background: #F8FAFC; font-weight: 700; }
+
+    @media (max-width: 768px) {
+      .compact-card-body {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 12px;
+      }
+    }
+    @media (max-width: 440px) {
+      .compact-card-body {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .compact-header-actions {
+        width: 100%;
+        justify-content: flex-end;
+      }
+    }
+
+    /* ── BULK APPROVAL SYSTEM ── */
+    .card.selected-wo-card {
+      border: 2px solid var(--primary) !important;
+      background: var(--primary-soft) !important;
+      box-shadow: 0 4px 14px rgba(79, 99, 63, 0.22) !important;
+    }
+    #bulkConfirmModal {
+      align-items: flex-end;
+    }
+    #bulkConfirmModal .sheet {
+      margin-bottom: 84px !important;
+      border-radius: var(--radius) !important;
+      max-height: calc(88vh - 84px) !important;
+      box-shadow: 0 -8px 30px rgba(0,0,0,0.35);
+    }
+    .wo-chk-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 4px;
+      margin: -4px -4px -4px 0;
+      border-radius: 6px;
+    }
+    .wo-select-chk {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .bulk-floating-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-width: 560px;
+      margin: 0 auto;
+      background: #1E293B;
+      color: #F8FAFC;
+      padding: 12px 16px;
+      padding-bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 45;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.25);
+      border-top: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px 16px 0 0;
+      transform: translateY(100%);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .bulk-floating-bar.show {
+      display: flex;
+      transform: translateY(0);
+    }
+    .bulk-badge-pill {
+      background: #F59E0B;
+      color: #0F172A;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+    .btn-bulk-cancel {
+      background: transparent;
+      color: #94A3B8;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-bulk-cancel:hover {
+      background: #334155;
+      color: #FFFFFF;
+    }
+    .btn-bulk-action {
+      background: #10B981;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .btn-bulk-action:active {
+      transform: scale(0.97);
+    }
+    .bulk-table-wrap {
+      max-height: 280px;
+      overflow-y: auto;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--card);
+      margin-bottom: 8px;
+    }
+    .bulk-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      min-width: 440px;
+    }
+    .bulk-table th {
+      background: var(--bg-secondary);
+      padding: 8px 10px;
+      border-bottom: 2px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    .bulk-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .bulk-table tr:hover {
+      background: #F8FAFC;
+    }
+    .bulk-table tr.has-safety {
+      background: #FEF2F2;
+    }
+    .bulk-table tr.has-redo {
+      background: #FFFBEB;
+    }
+    .bulk-table tr.has-safety.has-redo {
+      background: #FFF1F2;
+    }
+    .bulk-log-box {
+      max-height: 220px;
+      overflow-y: auto;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bulk-log-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      gap: 8px;
+    }
+    .bulk-log-item.success {
+      border-color: #86EFAC;
+      background: #F0FDF4;
+      color: #166534;
+      font-weight: 600;
+    }
+    .bulk-log-item.fail {
+      border-color: #FCA5A5;
+      background: #FEF2F2;
+      color: #991B1B;
+      font-weight: 600;
+    }
+    .bulk-log-item.running {
+      border-color: #FDE68A;
+      background: #FFFBEB;
+      color: #92400E;
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -650,6 +1149,118 @@
       </div>
       <div class="sub">Dari Chrome iPhone: tombol Bagikan → Add to Home Screen (sama).</div>
       <button class="big secondary" onclick="closeModal('iosModal')">Tutup</button>
+    </div>
+  </div>
+
+  <!-- FLOATING BOTTOM ACTION BAR: Bulk Approval -->
+  <div id="bulkFloatingBar" class="bulk-floating-bar">
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="bulk-badge-pill" id="bulkSelectedBadge">0 WO dipilih</span>
+      <button type="button" class="btn-bulk-cancel" onclick="clearSelectedWos()">Batal</button>
+    </div>
+    <button type="button" class="btn-bulk-action" id="btnBulkApproveTrigger" onclick="openBulkApproveModal()">
+      ✓ Approve Terpilih (<span id="bulkApproveCountText">0</span>)
+    </button>
+  </div>
+
+  <!-- MODAL: Bulk Approve Confirmation (Interactive Option 2) -->
+  <div class="modal" id="bulkConfirmModal">
+    <div class="sheet" style="max-height:92vh;display:flex;flex-direction:column">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2 id="bulkConfirmTitle" style="margin:0;font-size:16px">✓ Konfirmasi Bulk Approval</h2>
+        <button type="button" class="mini gray" onclick="closeModal('bulkConfirmModal')" style="margin:0;padding:4px 8px">✕</button>
+      </div>
+      <div class="desc" style="margin-bottom:10px">
+        Anda akan mengesahkan <strong id="bulkConfirmDescCount">0</strong> Work Order secara berurutan. Atur parameter khusus (Safety / Redo) per-WO bila diperlukan.
+      </div>
+
+      <!-- Catatan Global -->
+      <div class="fbox opsional" style="margin-bottom:10px">
+        <label>Catatan / Feedback (opsional, untuk semua WO yang disetujui)</label>
+        <textarea class="inp" id="bulkGlobalNotes" rows="2" placeholder="Tulis catatan approval (opsional)..." style="resize:vertical;font-family:inherit;margin:0"></textarea>
+      </div>
+
+      <!-- Tabel / List Interaktif Penyesuaian Per-WO -->
+      <div style="font-weight:700;font-size:11px;text-transform:uppercase;color:var(--text-secondary);margin-bottom:6px">
+        Daftar Penyesuaian Per-WO:
+      </div>
+      <div class="bulk-table-wrap">
+        <table class="bulk-table">
+          <thead>
+            <tr>
+              <th>WO &amp; Unit / Tipe Pekerjaan</th>
+              <th style="text-align:center;width:60px">Level</th>
+              <th style="text-align:center;width:100px" title="Menandai adanya insiden K3 (pada Level 2 akan memicu pinalti nilai poin = 0)">⚠️ Safety?</th>
+              <th style="text-align:center;width:90px" title="Menandai pekerjaan berulang / komplain garansi (menerapkan faktor pinalti MTBF)">🔧 Redo?</th>
+            </tr>
+          </thead>
+          <tbody id="bulkTableBody">
+            <!-- Diisi secara dinamis -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Dynamic Risk Warning Banner -->
+      <div id="bulkRiskBanner" style="display:none;margin-bottom:10px;padding:9px 12px;border-radius:8px;font-size:12px;line-height:1.5"></div>
+
+      <div class="sub" style="margin:0 0 10px;font-size:11px;color:var(--text-secondary)">
+        💡 <i>Eksekusi dilakukan secara sekuensial (satu per satu) dengan validasi kunci server &amp; pencatatan audit.</i>
+      </div>
+
+      <!-- Tombol Aksi Modal & Ringkasan -->
+      <div style="font-size:12px;color:var(--text-secondary);font-weight:700;margin:6px 0 8px;text-align:center">
+        [ <span id="bulkConfirmFooterSummary">0 WO Terpilih</span> ] Siap disahkan
+      </div>
+      <div style="display:flex;gap:8px;margin-top:auto">
+        <button type="button" class="big secondary" style="flex:1;margin:0" onclick="closeModal('bulkConfirmModal')">Batal</button>
+        <button type="button" class="big" id="btnStartBulkProcess" style="flex:2;margin:0;background:#10b981" onclick="startBulkApprovalQueue()">
+          ✓ Mulai Sahkan (<span id="bulkConfirmCountBtn">0</span>) WO
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Bulk Approve Sequential Progress -->
+  <div class="modal" id="bulkProgressModal">
+    <div class="sheet" style="max-height:92vh;display:flex;flex-direction:column">
+      <h2 style="margin-bottom:4px">⏳ Memproses Approve Massal</h2>
+
+      <!-- Banner Bisa Ditinggal di Background -->
+      <div style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;padding:8px 12px;border-radius:8px;font-size:12px;line-height:1.4;margin:6px 0 8px">
+        💡 <b>Bisa ditinggal:</b> Semua WO telah masuk antrean PWA (Outbox). Anda bisa menutup modal ini, berpindah aplikasi, atau mengunci HP — proses tetap berjalan di background secara otomatis.
+      </div>
+
+      <div id="bulkProgressStatusText" style="font-weight:700;color:var(--text);font-size:13px;margin:2px 0 6px">
+        Menyiapkan antrean outbox...
+      </div>
+
+      <!-- Progress Bar -->
+      <div style="width:100%;height:10px;background:var(--bg-secondary);border-radius:99px;overflow:hidden;margin:4px 0 10px;border:1px solid var(--border)">
+        <div id="bulkProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#F59E0B,#10B981);transition:width 0.3s ease;border-radius:99px"></div>
+      </div>
+
+      <!-- Live Log Container -->
+      <div style="font-weight:700;font-size:11px;text-transform:uppercase;color:var(--text-secondary);margin-bottom:4px">
+        Riwayat Eksekusi Real-time:
+      </div>
+      <div id="bulkLogBox" class="bulk-log-box" style="flex:1;min-height:160px;max-height:240px;overflow-y:auto;margin-bottom:12px">
+        <!-- Log dinamis -->
+      </div>
+
+      <!-- Tombol Aksi Modal Progress -->
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:auto">
+        <div style="display:flex;gap:8px">
+          <button type="button" class="big secondary" id="btnBulkLeaveBackground" onclick="leaveBulkToBackground()" style="flex:1;margin:0;font-size:12.5px;padding:10px 6px">
+            📲 Jalankan di Background
+          </button>
+          <button type="button" class="big danger" id="btnBulkStopQueue" onclick="stopBulkQueue()" style="flex:1;margin:0;font-size:12.5px;padding:10px 6px">
+            ⏹ Batalkan Sisa
+          </button>
+        </div>
+        <button type="button" class="big" id="btnBulkDoneClose" onclick="finishBulkApproval()" style="margin:0;display:none;background:#10b981">
+          ✓ Selesai &amp; Refresh Data
+        </button>
+      </div>
     </div>
   </div>
 

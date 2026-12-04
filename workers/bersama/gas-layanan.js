@@ -12,10 +12,10 @@
  *                      dicatat di __CATAT.baca_dilewati: jawaban yang memakainya tidak boleh dipercaya.
  *   Date               berzona skrip (appsscript.json timeZone). Di GAS, getHours(), getDate(),
  *                      new Date(th, bl, tg), dan parse waktu lokal memakai zona skrip; Worker selalu UTC.
- *   CacheService       kosong di awal setiap panggilan: jawaban = isi sheet, seperti GAS tanpa cache.
- *   PropertiesService  kosong, kecuali Script Properties yang diberikan pemanggil di D.properti (Worker: kunci VAPID
- *                      notifikasi push dari rahasia Worker). Lock selalu didapat. Utilities.formatDate memakai zona
- *                      yang diminta.
+ *   CacheService       cache dashboard dash1_ bertahan per-isolate Worker sesudah pembacaan sheet lengkap; TTL
+ *                      dihormati. Cache lain dan User/Document Properties tetap hanya hidup selama panggilan.
+ *   PropertiesService  kosong kecuali nilai awal D.properti (Worker: kunci VAPID) dan generasi cache dashboard
+ *                      yang bertahan per-isolate. Lock selalu didapat. Utilities.formatDate memakai zona yang diminta.
  *   SpreadsheetApp.create  spreadsheet baru di MEMORI (payroll, PayrollService.gs): tidak dicermin, tidak ikut
  *                      __ekspor, dan hilang setelah panggilan. Isinya diambil sebagai XLSX lewat alamat ekspor
  *                      docs.google.com yang sama dengan di GAS (UrlFetchApp di bawah), disusun host.xlsx
@@ -43,6 +43,12 @@
  */
 export function buatLayanan(D, host) {
   var NativeDate = Date;
+  var STATE_KEY = '__ABADIOPS_GAS_SERVICE_STATE_V1__';
+  var STATE = globalThis[STATE_KEY];
+  if (!STATE) {
+    STATE = { dashboardCache: new Map(), dashboardGeneration: null };
+    globalThis[STATE_KEY] = STATE;
+  }
   // tidak_aman: operasi pada sheet jarang yang tidak bisa dijawab dari baris yang dimuat. Worker menolak.
   // keluar: web push yang diminta kode GAS ({ url, headers, payload }), dikirim Worker sesudah tulisan tersimpan.
   var CATAT = { tulis: [], tak_dikenal: [], baca_dilewati: [], tidak_aman: [], dibaca: [], layanan: [], log: [], keluar: [] };
@@ -964,30 +970,88 @@ export function buatLayanan(D, host) {
     getTemporaryActiveUserKey: function () { return ''; },
   });
   var kunci = { tryLock: function () { return true; }, waitLock: function () {}, releaseLock: function () {}, hasLock: function () { return true; } };
-  function simpanan() {
+  function simpanan(shared) {
     var isi = {};
+    var hapus = {};
+    function kunciDashboard(k) { return shared && String(k).indexOf('dash1_') === 0; }
+    function baca(k) {
+      k = String(k);
+      if (!kunciDashboard(k)) return Object.prototype.hasOwnProperty.call(isi, k) ? isi[k] : null;
+      if (hapus[k]) return null;
+      if (Object.prototype.hasOwnProperty.call(isi, k)) {
+        var lokal = isi[k];
+        if (lokal.expiresAt <= Date.now()) { delete isi[k]; hapus[k] = true; return null; }
+        return lokal.value;
+      }
+      var simpananGlobal = shared.get(k);
+      if (!simpananGlobal) return null;
+      if (simpananGlobal.expiresAt <= Date.now()) { shared.delete(k); return null; }
+      return simpananGlobal.value;
+    }
+    function tulis(k, v, ttl) {
+      k = String(k);
+      if (kunciDashboard(k)) {
+        var detik = Number(ttl);
+        if (!isFinite(detik) || detik <= 0) detik = 600;
+        isi[k] = { value: String(v), expiresAt: Date.now() + detik * 1000 };
+        delete hapus[k];
+      } else {
+        isi[k] = String(v);
+      }
+    }
     return {
-      get: function (k) { return Object.prototype.hasOwnProperty.call(isi, k) ? isi[k] : null; },
-      getAll: function (ks) { var o = {}; ks.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(isi, k)) o[k] = isi[k]; }); return o; },
-      put: function (k, v) { isi[k] = String(v); },
-      putAll: function (o) { Object.keys(o).forEach(function (k) { isi[k] = String(o[k]); }); },
-      remove: function (k) { delete isi[k]; },
-      removeAll: function (ks) { ks.forEach(function (k) { delete isi[k]; }); },
+      get: baca,
+      getAll: function (ks) { var o = {}; ks.forEach(function (k) { var v = baca(k); if (v !== null) o[k] = v; }); return o; },
+      put: tulis,
+      putAll: function (o, ttl) { Object.keys(o).forEach(function (k) { tulis(k, o[k], ttl); }); },
+      remove: function (k) {
+        k = String(k);
+        delete isi[k];
+        if (kunciDashboard(k)) hapus[k] = true;
+      },
+      removeAll: function (ks) { ks.forEach(function (k) { this.remove(k); }, this); },
+      commitDashboard: function () {
+        if (!shared) return;
+        var kini = Date.now();
+        shared.forEach(function (v, k) { if (v.expiresAt <= kini) shared.delete(k); });
+        Object.keys(hapus).forEach(function (k) { if (kunciDashboard(k)) shared.delete(k); });
+        Object.keys(isi).forEach(function (k) {
+          if (!kunciDashboard(k)) return;
+          if (isi[k].expiresAt > kini) shared.set(k, isi[k]);
+          else shared.delete(k);
+        });
+        while (shared.size > 64) shared.delete(shared.keys().next().value);
+      },
     };
   }
-  var cache = { script: simpanan(), user: simpanan(), document: simpanan() };
+  var cache = { script: simpanan(STATE.dashboardCache), user: simpanan(), document: simpanan() };
   function properti(nama, awal) {
     var isi = {};
     // Nilai awal dari pemanggil (hanya Script Properties: D.properti), seperti properti yang sudah tersimpan di GAS.
     if (awal) Object.keys(awal).forEach(function (k) { if (awal[k] !== undefined && awal[k] !== null && awal[k] !== '') isi[k] = String(awal[k]); });
+    if (nama === 'ScriptProperties' && STATE.dashboardGeneration !== null) isi.DASH_GEN = STATE.dashboardGeneration;
     return {
       getProperty: function (k) { return Object.prototype.hasOwnProperty.call(isi, k) ? isi[k] : null; },
       getProperties: function () { var o = {}; Object.keys(isi).forEach(function (k) { o[k] = isi[k]; }); return o; },
       getKeys: function () { return Object.keys(isi); },
-      setProperty: function (k, v) { CATAT.tulis.push({ sheet: '(' + nama + ')', cara: 'setProperty', isi: String(k) }); isi[k] = String(v); return this; },
+      setProperty: function (k, v) {
+        CATAT.tulis.push({ sheet: '(' + nama + ')', cara: 'setProperty', isi: String(k) });
+        isi[k] = String(v);
+        if (nama === 'ScriptProperties' && String(k) === 'DASH_GEN') STATE.dashboardGeneration = String(v);
+        return this;
+      },
       setProperties: function (o) { var self = this; Object.keys(o).forEach(function (k) { self.setProperty(k, o[k]); }); return this; },
-      deleteProperty: function (k) { CATAT.tulis.push({ sheet: '(' + nama + ')', cara: 'deleteProperty', isi: String(k) }); delete isi[k]; return this; },
-      deleteAllProperties: function () { isi = {}; return this; },
+      deleteProperty: function (k) {
+        CATAT.tulis.push({ sheet: '(' + nama + ')', cara: 'deleteProperty', isi: String(k) });
+        delete isi[k];
+        if (nama === 'ScriptProperties' && String(k) === 'DASH_GEN') STATE.dashboardGeneration = null;
+        return this;
+      },
+      deleteAllProperties: function () {
+        isi = {};
+        if (nama === 'ScriptProperties') STATE.dashboardGeneration = null;
+        return this;
+      },
     };
   }
   var prop = { script: properti('ScriptProperties', D.properti), user: properti('UserProperties'), document: properti('DocumentProperties') };
@@ -1134,6 +1198,7 @@ export function buatLayanan(D, host) {
 
   return {
     __CATAT: CATAT,
+    __commitScriptCache: function () { cache.script.commitDashboard(); },
     __ekspor: ekspor,
     __pasangTemplat: function (t, g) { TEMPLAT = t || {}; CARI_GLOBAL = g || CARI_GLOBAL; },
     Date: DateZona,

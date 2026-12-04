@@ -105,7 +105,9 @@ export default {
           'SUPABASE'
         ).toUpperCase();
 
-        const isSupabaseSelected = (targetSystem === 'KMB') && (reqEngine === 'SUPABASE' || reqEngine === 'POSTGRES') && (reqEngine !== 'SPREADSHEET' && reqEngine !== 'SHEETS' && reqEngine !== 'GAS');
+        const clientSource = (request.headers.get('x-client-source') || '').toLowerCase();
+        const isPwaClient = clientSource === 'pwa' || (!clientSource && request.headers.get('content-type') === 'text/plain');
+        const isSupabaseSelected = !isPwaClient && (targetSystem === 'KMB') && (reqEngine === 'SUPABASE' || reqEngine === 'POSTGRES') && (reqEngine !== 'SPREADSHEET' && reqEngine !== 'SHEETS' && reqEngine !== 'GAS');
 
         // TAHAP 4 (docs/KEPUTUSAN.md): aksi baca hanya dilayani dari Supabase kalau sudah lulus
         // uji kembar (scripts/uji-kembar-kmb-projek.mjs). Uji 28 Okt: ping, pull_monitoring,

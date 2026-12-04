@@ -36,6 +36,7 @@ AS $$
 DECLARE
   v_meta    text;
   v_semua   text;
+  v_versi   text;
   v_bagian  text[] := '{}';
   v_rows    text;
   v_jumlah  integer;
@@ -52,6 +53,9 @@ BEGIN
 
   EXECUTE format('SELECT coalesce(jsonb_agg(sheet ORDER BY sheet), ''[]''::jsonb)::text FROM %I.cermin_header', p_skema)
      INTO v_semua;
+
+  EXECUTE format('SELECT coalesce(jsonb_object_agg(sheet, sinkron_at::text), ''{}''::jsonb)::text FROM %I.cermin_header', p_skema)
+     INTO v_versi;
 
   FOR r IN EXECUTE format('SELECT sheet, tabel, headers, tipe, sinkron_at::text AS versi FROM %I.cermin_header ORDER BY sheet', p_skema) LOOP
     IF p_hanya IS NOT NULL AND NOT (r.sheet = ANY (p_hanya)) THEN
@@ -88,7 +92,7 @@ BEGIN
       || ',"tanggal":' || v_tanggal || ',"rows":' || v_rows || ',"sinkron_at":' || to_jsonb(r.versi)::text || '}');
   END LOOP;
 
-  RETURN ('{"meta":' || v_meta || ',"semua_sheet":' || v_semua || ',"sheets":{' || array_to_string(v_bagian, ',') || '}}')::json;
+  RETURN ('{"meta":' || v_meta || ',"semua_sheet":' || v_semua || ',"versi_sheet":' || v_versi || ',"sheets":{' || array_to_string(v_bagian, ',') || '}}')::json;
 END;
 $$;
 

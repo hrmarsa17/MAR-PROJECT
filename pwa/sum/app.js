@@ -19,6 +19,12 @@ function refsStale() { return !S.refs || !S.refsAt || (Date.now() - new Date(S.r
 var db = null;
 // Urutan enqueue dalam sesi — jaminan FIFO saat flush (override HARUS sebelum approve).
 var _enqSeq = 0;
+var sumSelectedApprovalIds = {};
+var sumExpandedApprovalIds = {};
+var sumBulkApprovalQueue = [];
+var sumBulkApprovalRunning = false;
+var sumBulkApprovalClosingProgrammatically = false;
+var sumBulkApprovalTotal = 0;
 
 /* ── Live Timer Engine (Parity MAR-SUM-v2) ── */
 var _liveTimerTicker = null;
@@ -1255,6 +1261,7 @@ function openApproveForm(woId) {
   document.getElementById('aReason').value='';
   document.getElementById('aRejectSection').style.display='none';
   showModal('approveModal');
+  sumUpdateBulkProgressNote();
 }
 function toggleRejectSection() {
   var el = document.getElementById('aRejectSection');
@@ -1439,15 +1446,23 @@ function queueApprove(level) {
   var op = { op_id:uuid(), seq:(_enqSeq++), action:action, wo_id:activeApproval.id, wo_number:activeApproval.wo_number,
     payload:{ wo_id:activeApproval.id, notes:document.getElementById('aNotes').value, safety_incident:document.getElementById('aSafety').checked },
     status:'queued', created_at:new Date().toISOString(), label:(level===1?'L1':'L2')+' '+activeApproval.wo_number };
+  var approvedWoId = activeApproval.id;
   var _nomor = activeApproval.wo_number || activeApproval.id;
   _lepasDariAntrean(activeApproval.id);
   obPut(op).then(refreshOutbox).then(function() {
+    sumBulkApprovalClosingProgrammatically = sumBulkApprovalRunning;
     closeModal('approveModal'); renderAll();
+    sumBulkApprovalClosingProgrammatically = false;
     // Sebut KEPUTUSANNYA, bukan prosesnya. "Mengirim..." membuat approver
     // menunggu sesuatu; yang dia perlu tahu adalah keputusannya sudah tercatat.
     toast('✅ '+_nomor+' disetujui'+(navigator.onLine?'':' — terkirim saat ada sinyal'));
+    sumAfterBulkApprove(approvedWoId);
     syncNow(false);
-  }).catch(function(){}).then(function(){ _apprSibuk = false; _kunciTombolApproval(false); });
+  }).catch(function() {
+    sumBulkApprovalClosingProgrammatically = false;
+    if (sumBulkApprovalRunning) sumStopBulkApproval(true);
+    toast('⚠️ Gagal menyimpan approval ke antrean. Coba Refresh sebelum mengulangi.');
+  }).then(function(){ _apprSibuk = false; _kunciTombolApproval(false); });
 }
 var _apprSibuk = false;
 function queueReject() {
@@ -1483,7 +1498,12 @@ function discardOp(opId) {
 
 /* ── Modal ── */
 function showModal(id) { document.getElementById(id).style.display='flex'; }
-function closeModal(id) { document.getElementById(id).style.display='none'; }
+function closeModal(id) {
+  if (id === 'approveModal' && sumBulkApprovalRunning && !sumBulkApprovalClosingProgrammatically) {
+    sumStopBulkApproval(false);
+  }
+  document.getElementById(id).style.display='none';
+}
 
 /* ── Render ── */
 // == PEMBARUAN VERSI =========================================================
@@ -2243,11 +2263,15 @@ function renderApprovalTab(el) {
     return '<button class="tab'+(S.appSub===s[0]?' active':'')+'" onclick="switchAppSub(\''+s[0]+'\')">'+s[1]+' ('+s[2]+')</button>';
   }).join('')+'</div>';
   var body = S.appSub==='active'    ? renderActiveList()
-           : S.appSub==='transfer'  ? renderPendingList(daftarTransfer)
+           : S.appSub==='transfer'  ? renderPendingList(daftarTransfer, {allowBulk:false})
            : S.appSub==='approved'  ? renderApprovedList()
            : S.appSub==='rejected'  ? renderRejectedList()
            : renderPendingList(daftarPending);
   el.innerHTML = bar + body;
+  if (S.appSub === 'pending') {
+    sumRefreshBulkBar();
+    sumRefreshExpandAllButton();
+  }
 }
 /* Riwayat WO ditolak / dibatalkan.
    TANPA angka poin — poinnya memang sudah nol, dan menampilkannya hanya
@@ -2283,6 +2307,10 @@ function renderRejectedList(){
 }
 
 function switchAppSub(sub){
+  if (sub !== 'pending') {
+    sumStopBulkApproval(false);
+    sumSelectedApprovalIds = {};
+  }
   S.appSub = sub;
   // Selalu tarik ulang saat sub-tab dibuka (bukan hanya saat kosong) — supaya WO
   // yang baru disahkan langsung terlihat tanpa menunggu sinkron berikutnya.
@@ -2322,14 +2350,224 @@ function cancelBtn(wo){
   if (!bolehCancelWoKlien(S.role, wo.status)) return '';
   return '<button class="big secondary" onclick="openCancelForm(\''+esc(String(wo.id))+'\',\''+esc(String(wo.wo_number))+'\')">🗑 Batalkan WO</button>';
 }
-function renderPendingList(list){
+function sumCanBulkApprove(wo) {
+  return !!wo &&
+    (String(wo.status) === 'pending_supervisor' || String(wo.status) === 'pending_superintendent') &&
+    wo.is_reported_expired !== true &&
+    !queuedOpFor(wo.id);
+}
+function sumRefreshBulkBar() {
+  var checks = document.querySelectorAll('#pendingGrid .sum-wo-check');
+  var selected = 0;
+  var eligible = 0;
+  for (var i = 0; i < checks.length; i++) {
+    if (!checks[i].disabled) {
+      eligible++;
+      if (checks[i].checked) selected++;
+    }
+  }
+  var bar = document.getElementById('sumBulkBar');
+  var count = document.getElementById('sumBulkCount');
+  var approve = document.getElementById('sumBulkApprove');
+  var selectAll = document.getElementById('sumSelectAll');
+  var expandAll = document.getElementById('sumExpandAll');
+  if (count) count.textContent = String(selected);
+  if (bar) bar.classList.toggle('show', selected > 0 && !sumBulkApprovalRunning);
+  if (approve) {
+    approve.disabled = sumBulkApprovalRunning || selected === 0;
+    approve.textContent = selected ? 'Review & Approve (' + selected + ')' : 'Review & Approve';
+  }
+  if (selectAll) {
+    selectAll.disabled = sumBulkApprovalRunning || eligible === 0;
+    var limit = Math.min(eligible, 50);
+    var allSelected = selected > 0 && selected >= limit;
+    selectAll.textContent = allSelected ? 'Batal Pilih Semua' :
+      (eligible > 50 ? 'Pilih 50 WO Pertama' : 'Pilih Semua');
+  }
+  if (expandAll) expandAll.disabled = sumBulkApprovalRunning || document.querySelectorAll('#pendingGrid .sum-pending-card').length === 0;
+}
+function sumToggleWoSelection(input) {
+  if (sumBulkApprovalRunning) return;
+  var woId = String(input.getAttribute('data-wo-id'));
+  if (input.checked) {
+    var count = Object.keys(sumSelectedApprovalIds).length;
+    if (!sumSelectedApprovalIds[woId] && count >= 50) {
+      input.checked = false;
+      toast('Maksimal 50 WO dapat dipilih sekaligus.');
+      return;
+    }
+    sumSelectedApprovalIds[woId] = true;
+  } else {
+    delete sumSelectedApprovalIds[woId];
+  }
+  var card = input.closest('.sum-pending-card');
+  if (card) card.classList.toggle('sum-selected', input.checked);
+  sumRefreshBulkBar();
+}
+function sumToggleAllWoSelection() {
+  if (sumBulkApprovalRunning) return;
+  var checks = document.querySelectorAll('#pendingGrid .sum-wo-check:not(:disabled)');
+  var eligible = [];
+  var selected = 0;
+  for (var i = 0; i < checks.length; i++) {
+    eligible.push(checks[i]);
+    if (checks[i].checked) selected++;
+  }
+  if (!eligible.length) return;
+  var limit = Math.min(eligible.length, 50);
+  if (selected >= limit) {
+    for (var j = 0; j < eligible.length; j++) delete sumSelectedApprovalIds[String(eligible[j].getAttribute('data-wo-id'))];
+  } else {
+    for (var m = 0; m < eligible.length; m++) delete sumSelectedApprovalIds[String(eligible[m].getAttribute('data-wo-id'))];
+    for (var k = 0; k < limit; k++) sumSelectedApprovalIds[String(eligible[k].getAttribute('data-wo-id'))] = true;
+  }
+  renderAll();
+}
+function sumClearWoSelection() {
+  if (sumBulkApprovalRunning) return;
+  sumSelectedApprovalIds = {};
+  var checks = document.querySelectorAll('#pendingGrid .sum-wo-check');
+  for (var i = 0; i < checks.length; i++) {
+    checks[i].checked = false;
+    var card = checks[i].closest('.sum-pending-card');
+    if (card) card.classList.remove('sum-selected');
+  }
+  sumRefreshBulkBar();
+}
+function sumToggleWoDetail(button) {
+  var card = button.closest('.sum-pending-card');
+  if (!card) return;
+  var woId = String(card.getAttribute('data-wo-id'));
+  var expanded = !card.classList.contains('sum-expanded');
+  card.classList.toggle('sum-expanded', expanded);
+  sumExpandedApprovalIds[woId] = expanded;
+  button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  button.textContent = expanded ? 'Tutup Detail' : 'Lihat Detail';
+  sumRefreshExpandAllButton();
+}
+function sumRefreshExpandAllButton() {
+  var cards = document.querySelectorAll('#pendingGrid .sum-pending-card');
+  var button = document.getElementById('sumExpandAll');
+  if (!button) return;
+  var allExpanded = cards.length > 0;
+  for (var i = 0; i < cards.length; i++) {
+    if (!cards[i].classList.contains('sum-expanded')) { allExpanded = false; break; }
+  }
+  button.textContent = allExpanded ? 'Tutup Semua Detail' : 'Buka Semua Detail';
+}
+function sumToggleAllWoDetails() {
+  if (sumBulkApprovalRunning) return;
+  var cards = document.querySelectorAll('#pendingGrid .sum-pending-card');
+  var expand = false;
+  for (var i = 0; i < cards.length; i++) {
+    if (!cards[i].classList.contains('sum-expanded')) { expand = true; break; }
+  }
+  for (var j = 0; j < cards.length; j++) {
+    var woId = String(cards[j].getAttribute('data-wo-id'));
+    cards[j].classList.toggle('sum-expanded', expand);
+    sumExpandedApprovalIds[woId] = expand;
+    var button = cards[j].querySelector('.sum-detail-toggle');
+    if (button) {
+      button.setAttribute('aria-expanded', expand ? 'true' : 'false');
+      button.textContent = expand ? 'Tutup Detail' : 'Lihat Detail';
+    }
+  }
+  sumRefreshExpandAllButton();
+}
+function sumUpdateBulkProgressNote() {
+  var note = document.getElementById('sumBulkProgressNote');
+  if (!note) return;
+  if (!sumBulkApprovalRunning) {
+    note.textContent = '';
+    note.style.display = 'none';
+    return;
+  }
+  var current = sumBulkApprovalTotal - sumBulkApprovalQueue.length + 1;
+  note.textContent = 'Bulk approval ' + current + ' dari ' + sumBulkApprovalTotal +
+    '. Periksa WO dan pilihan Safety Incident sebelum menyetujui.';
+  note.style.display = 'block';
+}
+function sumStopBulkApproval(silent) {
+  if (!sumBulkApprovalRunning) return;
+  sumBulkApprovalQueue = [];
+  sumBulkApprovalRunning = false;
+  sumBulkApprovalTotal = 0;
+  sumUpdateBulkProgressNote();
+  sumRefreshBulkBar();
+  if (!silent) toast('Bulk approval dihentikan. WO yang sudah disetujui tetap di antrean.');
+}
+function sumApproveNext() {
+  if (!sumBulkApprovalRunning) return;
+  if (!sumBulkApprovalQueue.length) {
+    sumBulkApprovalRunning = false;
+    sumBulkApprovalTotal = 0;
+    sumUpdateBulkProgressNote();
+    sumRefreshBulkBar();
+    toast('✅ Semua keputusan bulk approval sudah masuk antrean.');
+    return;
+  }
+  var woId = String(sumBulkApprovalQueue[0]);
+  var wo = null;
+  for (var i = 0; i < (S.pending || []).length; i++) {
+    if (String(S.pending[i].id) === woId) { wo = S.pending[i]; break; }
+  }
+  if (!sumCanBulkApprove(wo)) {
+    sumStopBulkApproval(true);
+    toast('Bulk approval dihentikan: WO berikutnya tidak lagi tersedia untuk disetujui. Tekan Refresh.');
+    return;
+  }
+  openApproveForm(woId);
+  if (!activeApproval) {
+    sumStopBulkApproval(true);
+    toast('Bulk approval dihentikan: formulir WO tidak dapat dibuka.');
+    return;
+  }
+}
+function sumAfterBulkApprove(woId) {
+  if (!sumBulkApprovalRunning) return;
+  if (sumBulkApprovalQueue.length && String(sumBulkApprovalQueue[0]) === String(woId)) sumBulkApprovalQueue.shift();
+  setTimeout(function() {
+    sumRefreshBulkBar();
+    sumApproveNext();
+  }, 450);
+}
+function sumStartBulkApproval() {
+  if (sumBulkApprovalRunning) return;
+  var checks = document.querySelectorAll('#pendingGrid .sum-wo-check:checked:not(:disabled)');
+  var selected = [];
+  for (var i = 0; i < checks.length && selected.length < 50; i++) {
+    selected.push(String(checks[i].getAttribute('data-wo-id')));
+  }
+  if (!selected.length) return;
+  if (!confirm('Tinjau dan setujui ' + selected.length + ' WO satu per satu? Setiap WO akan membuka formulir approval, dan Safety Incident tetap diperiksa per WO.')) return;
+  sumBulkApprovalQueue = selected;
+  sumBulkApprovalTotal = selected.length;
+  sumBulkApprovalRunning = true;
+  sumSelectedApprovalIds = {};
+  renderAll();
+  sumApproveNext();
+}
+function renderPendingList(list, options) {
   var pendingList = list || S.pending;
   if (!pendingList.length) return '<div class="empty">Tidak ada WO menunggu approval.</div>';
-  var html='<div class="sub">'+pendingList.length+' WO menunggu approval</div>';
+  var allowBulk = !options || options.allowBulk !== false;
+  if (allowBulk) {
+    var eligibleIds = {};
+    pendingList.forEach(function(wo) { if (sumCanBulkApprove(wo)) eligibleIds[String(wo.id)] = true; });
+    Object.keys(sumSelectedApprovalIds).forEach(function(id) { if (!eligibleIds[id]) delete sumSelectedApprovalIds[id]; });
+  }
+  var html = allowBulk
+    ? '<div class="sum-approval-toolbar"><button type="button" class="sum-toolbar-button" id="sumExpandAll" onclick="sumToggleAllWoDetails()">Buka Semua Detail</button><button type="button" class="sum-toolbar-button" id="sumSelectAll" onclick="sumToggleAllWoSelection()">Pilih Semua</button></div>'
+    : '';
+  html += '<div class="sub">'+pendingList.length+' WO menunggu approval</div><div class="sum-pending-grid" id="pendingGrid">';
   pendingList.forEach(function(wo){
     var isTransfer = (wo.status === 'pending_transfer');
     var isExpiredReported = (wo.is_reported_expired === true);
     var isL2 = wo.status==='pending_superintendent';
+    var woId = String(wo.id);
+    var canBulk = allowBulk && sumCanBulkApprove(wo);
+    var isSelected = canBulk && !!sumSelectedApprovalIds[woId];
+    var isExpanded = !!sumExpandedApprovalIds[woId];
     var othersBadge = wo.is_others ? '<span class="badge" style="background:#0ea5e9">OTHERS</span>' : '';
     var tl = wo.timeliness;
     var tlBadge = tl ? '<span class="badge" style="background:'+(tl.status==='on_time'?'#15803d':tl.status==='late'?'#b45309':'#b91c1c')+'">⏱️ '+esc(tl.label)+' ×'+tl.factor+'</span>' : '';
@@ -2345,35 +2583,43 @@ function renderPendingList(list){
         (wo.transfer_note ? '<br>Catatan: <i>' + esc(wo.transfer_note) + '</i>' : '')
       : '';
 
-    html+='<div class="card"><div class="cardTop"><b>'+esc(wo.wo_number)+'</b>'+statusBadge+
-      othersBadge+tlBadge+ovBadges(wo)+'</div>'+
-      '<div class="cardBody"><b>'+esc(wo.component_name||'-')+'</b>'+(wo.unit_name?' · '+esc(wo.unit_name):'')+'<br>'+
-      '📍 Lokasi: '+esc(locLabel(wo.location))+'<br>'+
-      'Kondisi: '+esc(wcLabel(wo.work_condition))+' · Target: '+fmtJamMenit(wo.target_hours)+
-      (wo.actual_hours ? ' · Aktual: '+fmtJamMenit(wo.actual_hours) : '')+'<br>'+
-      'Base: '+(wo.base_points||0)+' pts · Unit Factor: '+(wo.unit_factor||1)+' 🔒<br>'+
-      (wo.part_type ? '🔧 Part: '+esc(partLabel(wo.part_type))+'<br>' : '')+
-      ((wo.created_by_name||wo.created_by)?'👤 Pembuat: '+esc(namaOrang(wo.created_by_name, wo.created_by))+'<br>':'')+
-      ((wo.submitted_by_name||wo.submitted_by)?'✍️ Disubmit: '+esc(namaOrang(wo.submitted_by_name, wo.submitted_by))+'<br>':'')+
-      '👥 Tim: '+teamStr(wo.team)+
-      transferInfo +
+    html+='<article class="card sum-pending-card'+(isSelected?' sum-selected':'')+(isExpanded?' sum-expanded':'')+'" id="sum_wo_'+esc(woId)+'" data-wo-id="'+esc(woId)+'">'+
+      '<div class="sum-pending-head"><div class="sum-pending-identity">'+
+      (allowBulk ? '<label class="sum-check-wrap" title="'+(canBulk?'Pilih untuk approval satu per satu':'Tidak dapat dipilih untuk bulk approval')+'"><input type="checkbox" class="sum-wo-check" data-wo-id="'+esc(woId)+'" '+(isSelected?'checked ':'')+(!canBulk?'disabled ':'')+'onchange="sumToggleWoSelection(this)"></label>' : '')+
+      '<div><b class="sum-pending-number">'+esc(wo.wo_number||woId)+'</b><div class="sum-pending-component">'+esc(wo.component_name||'-')+'</div></div></div>'+
+      '<div class="sum-pending-badges">'+statusBadge+othersBadge+tlBadge+ovBadges(wo)+'</div></div>'+
+      '<div class="sum-compact-row">'+
+      '<div class="sum-compact-field"><small>Unit &amp; lokasi</small><strong>'+esc(wo.unit_name||'-')+'</strong><span>'+esc(locLabel(wo.location))+'</span></div>'+
+      '<div class="sum-compact-field"><small>Pekerjaan</small><strong>'+esc(wo.component_name||'-')+'</strong><span>'+(wo.part_type?'Part: '+esc(partLabel(wo.part_type)):'Kondisi: '+esc(wcLabel(wo.work_condition)))+'</span></div>'+
+      '<div class="sum-compact-field"><small>Durasi</small><strong>'+fmtJamMenit(wo.actual_hours)+' / '+fmtJamMenit(wo.target_hours)+'</strong><span>Aktual / target</span></div>'+
+      '<div class="sum-compact-field"><small>Tim mekanik</small><strong>'+teamStr(wo.team)+'</strong><span>'+(wo.submitted_by_name?'Disubmit '+esc(namaOrang(wo.submitted_by_name,wo.submitted_by)):'')+'</span></div>'+
       '</div>'+
-      (wo.keterangan?'<div class="ket">📝 '+esc(wo.keterangan)+'</div>':'')+
+      '<div class="sum-pending-actions">'+
+      '<button type="button" class="sum-detail-toggle" aria-expanded="'+(isExpanded?'true':'false')+'" onclick="sumToggleWoDetail(this)">'+(isExpanded?'Tutup Detail':'Lihat Detail')+'</button>'+
       (function(){
         var q=queuedOpFor(wo.id);
         if (q) return queuedNote(q);
-        if (isExpiredReported) {
-          return '<button class="big" style="background:#0284c7" onclick="queueReopenExpired(\''+esc(String(wo.id))+'\')">🔓 Buka Kembali (Re-open WO)</button>';
-        }
+        if (isExpiredReported) return '<button class="sum-action-button" style="background:#0284c7" onclick="queueReopenExpired(\''+esc(woId)+'\')">🔓 Buka Kembali</button>';
         if (isTransfer) {
-          return '<div style="display:flex;gap:6px;margin-top:10px">'+
-            '<button class="big" style="margin-top:0;flex:1;background:#10b981" onclick="openApproveTransferModal(\''+esc(String(wo.id))+'\')">🔀 Setujui Transfer</button>'+
-            '<button class="big secondary" style="margin-top:0;flex:1;color:#dc2626;border-color:#fca5a5" onclick="queueRejectTransfer(\''+esc(String(wo.id))+'\')">❌ Tolak Transfer</button>'+
-            '</div>';
+          return '<button class="sum-action-button" style="background:#10b981" onclick="openApproveTransferModal(\''+esc(woId)+'\')">🔀 Setujui Transfer</button>'+
+            '<button class="sum-action-button sum-action-secondary" onclick="queueRejectTransfer(\''+esc(woId)+'\')">❌ Tolak Transfer</button>';
         }
-        return '<button class="big" onclick="openApproveForm(\''+esc(String(wo.id))+'\')">📋 Review & Approve</button>'+cancelBtn(wo);
-      })()+'</div>';
+        return '<button class="sum-action-button" onclick="openApproveForm(\''+esc(woId)+'\')">📋 Review & Approve</button>'+cancelBtn(wo);
+      })()+
+      '</div>'+
+      '<div class="sum-pending-details">'+
+      '<div class="sum-detail-grid"><div><small>Kondisi kerja</small><strong>'+esc(wcLabel(wo.work_condition))+'</strong></div>'+
+      '<div><small>Lokasi</small><strong>'+esc(locLabel(wo.location))+'</strong></div>'+
+      '<div><small>Target poin</small><strong>'+(wo.base_points||0)+' pts · Unit Factor '+(wo.unit_factor||1)+' 🔒</strong></div>'+
+      '<div><small>Part</small><strong>'+esc(wo.part_type?partLabel(wo.part_type):'-')+'</strong></div>'+
+      '<div><small>Pembuat</small><strong>'+esc(namaOrang(wo.created_by_name,wo.created_by))+'</strong></div>'+
+      '<div><small>Disubmit</small><strong>'+esc(namaOrang(wo.submitted_by_name,wo.submitted_by))+'</strong></div></div>'+
+      (transferInfo?'<div class="ket">'+transferInfo+'</div>':'')+
+      (wo.keterangan?'<div class="ket">📝 '+esc(wo.keterangan)+'</div>':'')+
+      '</div></article>';
   });
+  html += '</div>';
+  if (allowBulk) html += '<div id="sumBulkBar" class="sum-bulk-bar" aria-live="polite"><span><b id="sumBulkCount">0</b> WO dipilih</span><div><button type="button" id="sumBulkApprove" onclick="sumStartBulkApproval()" disabled>Review &amp; Approve</button><button type="button" class="sum-clear-button" onclick="sumClearWoSelection()">Batal Pilih</button></div></div>';
   return html;
 }
 function renderActiveList(){

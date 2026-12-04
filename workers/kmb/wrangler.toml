@@ -39,6 +39,8 @@ SAKLAR = "gas"
 # Web app GAS produksi KMB TRA / V2 (script 17sBKK-x3qXzL7tRlejsXE1kQXGwF-CQtCoCdhA4ZWE4_E2NSq0ZUwtqo).
 GAS_URL = "https://script.google.com/macros/s/AKfycbwlwlQvOGVF6FdKkYRNlbgdJCets5L-0AfufMB4_79_HzvoQkeE9aZAqkKZiXCZHXnG6Q/exec"
 SUPABASE_URL = "https://sptgqsjgszwbreikxdph.supabase.co"
+# Penanda aktif aturan kadaluwarsa 24 jam dari GAS (AuditLogs KADALUWARSA_AKTIF 2026-10-10T16:21:22.675Z).
+KMB_KADALUWARSA_SEJAK = "1791649282675"
 
 # Pemicu terjadwal GAS (config/rumah.json gas.pemicu; jam dalam zona skrip WIB, seperti atHour GAS). Dijalankan
 # workers/bersama/gas-rumah.js terjadwal() HANYA bila saklar rumah ini supabase; sebelum migrasi tidak melakukan apa pun.
@@ -88,6 +90,7 @@ services = [
 RUMAH = "latihan_kmbtra"
 GAS_URL = "https://latihan-kmbtra.abadiops.com/gas-tiruan"
 SUPABASE_URL = "https://sptgqsjgszwbreikxdph.supabase.co"
+KMB_KADALUWARSA_SEJAK = "1791649282675"
 
 [env.latihan.triggers]
 crons = []

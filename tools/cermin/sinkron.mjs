@@ -248,7 +248,14 @@ async function jagaMaju(tx, skema) {
 // ── Satu rumah ───────────────────────────────────────────────────────────────
 async function sinkronRumah(skema) {
   const kering = Boolean(arg.kering);
-  const id = wajib(`${skema.toUpperCase()}_SPREADSHEET_ID`);
+  let id = null;
+  if (skema.startsWith('uji_')) {
+    const asli = skema.replace(/^uji_/, '').toUpperCase();
+    id = process.env[`LATIHAN_${asli}_SPREADSHEET_ID`] ||
+         process.env[`LATIHAN_${asli.replace(/_/g, '')}_SPREADSHEET_ID`] ||
+         process.env[`${skema.toUpperCase()}_SPREADSHEET_ID`];
+  }
+  if (!id) id = wajib(`${skema.toUpperCase()}_SPREADSHEET_ID`);
   idDisamarkan.add(id);
   const lewati = new Set(String(arg.lewati ?? LEWATI_BAWAAN).split(',').map((s) => s.trim()).filter(Boolean));
 

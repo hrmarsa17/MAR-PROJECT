@@ -27,6 +27,8 @@ import { buatHost } from './gas-host.js';
 import { bacaStatusSaklar } from './saklar.js';
 import { susunPerubahan } from './gas-simpan.js';
 import { skripGoogleScript, sisipkanKeHtml } from './gas-web.js';
+import { prosesApiLintasSite, ambilAksesLintas, panggilRumahLain } from './lintas-site-api.js';
+import { gabungHtmlApproval, sisipkanPemilihSiteWeb } from './lintas-site-web.js';
 // Bundel GAS rumah (gas/gas-kamar.js milik Worker rumah) dipasang lewat buatWorkerRumah.
 let gasKamar, INFO_GAS, HTML_GAS;
 
@@ -201,13 +203,7 @@ function jawab(isi, jalur, env, tambahan = {}) {
 }
 
 // ── API PWA ────────────────────────────────────────────────────────────────
-async function tanganiApi(request, env, url, ctx) {
-  const teks = await request.text();
-  let isi = {};
-  try { isi = JSON.parse(teks); } catch (_) {}
-  const aksi = String(isi.action || '');
-  const p = profil(env);
-  const saklar = await bacaStatusSaklar(env);
+async function jalankanApiLokal(env, url, ctx, teks, isi, aksi, p, saklar) {
   // Peralihan: selain aksi baca (dilayani dari cermin di bawah), semua kiriman ditahan di HP.
   if (POSISI_PERALIHAN.has(saklar) && !p.gas.aksi_worker.includes(aksi)) return jawabPeralihanApi(env, p);
   const diWorker = p.gas.aksi_worker.includes(aksi)
@@ -241,6 +237,23 @@ async function tanganiApi(request, env, url, ctx) {
   return jawab({ success: false, error: `Aksi ${aksi || '?'} belum berjalan di Worker, dan lingkungan ini tidak punya GAS.` }, 'tidak-ada', env);
 }
 
+async function tanganiApi(request, env, url, ctx) {
+  const teks = await request.text();
+  let isi = {};
+  try { isi = JSON.parse(teks); } catch (_) {}
+  const aksi = String(isi.action || '');
+  const p = profil(env);
+  const saklar = await bacaStatusSaklar(env);
+  return prosesApiLintasSite(
+    request,
+    env,
+    isi,
+    () => jalankanApiLokal(env, url, ctx, teks, isi, aksi, p, saklar),
+    CORS,
+    jawab
+  );
+}
+
 // ── MAR Web ────────────────────────────────────────────────────────────────
 // Halaman web GAS asli: doGet beserta templatenya. Disajikan di sini hanya bila Supabase sumber datanya
 // (halaman web juga menulis, misalnya kolom yang ditambahkan doGet); selain itu diarahkan ke web app GAS.
@@ -265,7 +278,44 @@ async function tanganiWeb(request, env, url, ctx) {
     querySearch = '?' + sp.toString();
   }
 
-  const h = await jalankanDanSimpan(env, p, url, `web:${url.searchParams.get('page') || ''}`, { jarang: sheetJarang(p, '') }, (G) => {
+  const labelSite = p.label_site || p.nama || env.RUMAH;
+  const pageReq = String(url.searchParams.get('page') || '').trim().toLowerCase();
+  const siteReq = String(url.searchParams.get('site') || '').trim().toLowerCase();
+  const skipLintas = !env.PINTU || typeof env.PINTU.fetch !== 'function'
+    || request.headers.get('X-Tanpa-Lintas') === '1'
+    || !tokenAktif;
+
+  const sitesLintas = skipLintas ? null : await ambilAksesLintas(env, tokenAktif);
+  const multiSite = Array.isArray(sitesLintas) && sitesLintas.length > 1;
+
+  // Jika user lintas-site memilih site lain pada halaman selain approvals (mis. create, reports, dashboard, dll.)
+  if (multiSite && siteReq && siteReq !== env.RUMAH && pageReq !== 'approvals') {
+    const tujuanSah = sitesLintas.some((s) => s.kode === siteReq);
+    if (tujuanSah) {
+      const spLain = new URLSearchParams(querySearch);
+      spLain.delete('site');
+      spLain.delete('token');
+      const rRemote = await panggilRumahLain(env, tokenAktif, siteReq, 'web_get', { query: Object.fromEntries(spLain.entries()) });
+      if (rRemote.ok) {
+        let htmlRemote = await rRemote.text();
+        htmlRemote = htmlRemote.split('https://rumah.internal').join(url.origin);
+        htmlRemote = sisipkanPemilihSiteWeb(htmlRemote, { sites: sitesLintas, activeSite: siteReq, page: pageReq || 'dashboard', token: tokenAktif });
+        return new Response(htmlRemote, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'Referrer-Policy': 'no-referrer',
+            'X-Abadi-Rumah': siteReq,
+            'X-Abadi-Jalur': 'lintas-site-web',
+            'Set-Cookie': `abadiops_token=${encodeURIComponent(tokenAktif)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`,
+          },
+        });
+      }
+    }
+  }
+
+  const h = await jalankanDanSimpan(env, p, url, `web:${pageReq}`, { jarang: sheetJarang(p, '') }, (G) => {
     const k = G.doGet(buatPermintaanGet(querySearch));
     if (!k || typeof k.getContent !== 'function') throw new Error('doGet tidak mengembalikan halaman');
     return { isi: k.getContent(), judul: k.getTitle(), meta: k.getMetaTags(), favicon: k.getFaviconUrl() };
@@ -281,15 +331,46 @@ async function tanganiWeb(request, env, url, ctx) {
     return new Response(`<!doctype html><meta charset="utf-8"><title>MAR</title><p>${String(h.nilai.galat).replace(/</g, '&lt;')}</p>`,
       { status: 500, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
-  const labelSite = p.label_site || p.nama || env.RUMAH;
   const judulLengkap = v.judul ? `${v.judul} · ${labelSite}` : `MAR · ${labelSite}`;
-  const html = sisipkanKeHtml(v.isi, {
+  let html = sisipkanKeHtml(v.isi, {
     judul: judulLengkap,
     meta: v.meta,
     favicon: v.favicon,
-    skrip: skripGoogleScript(`${url.origin}/web/run`, labelSite),
+    skrip: skripGoogleScript(`${url.origin}/web/run`, labelSite, { activeSite: multiSite ? env.RUMAH : '' }),
     labelSite,
   });
+  const valid = v.isi && v.isi.indexOf('Masuk dengan Token') === -1;
+
+  if (multiSite && valid) {
+    const adalahApproval = pageReq === 'approvals'
+      || (!pageReq && (html.includes('id="pendingGrid"') || html.includes('class="sub-nav"')));
+    if (adalahApproval) {
+      const currentView = String(url.searchParams.get('view') || 'pending').toLowerCase();
+      const spRemote = new URLSearchParams(querySearch);
+      spRemote.set('page', 'approvals');
+      spRemote.delete('site');
+      spRemote.delete('token');
+      const queryObj = Object.fromEntries(spRemote.entries());
+      const siteUtama = sitesLintas.find((s) => s.kode === env.RUMAH) || { kode: env.RUMAH, label: labelSite };
+      const remoteEntries = await Promise.all(
+        sitesLintas.filter((s) => s.kode !== env.RUMAH).map(async (s) => {
+          try {
+            const rr = await panggilRumahLain(env, tokenAktif, s.kode, 'web_get', { query: queryObj });
+            if (!rr.ok) return null;
+            let rh = await rr.text();
+            rh = rh.split('https://rumah.internal').join(url.origin);
+            return { kode: s.kode, label: s.label || s.nama || s.kode, html: rh };
+          } catch (_) {
+            return null;
+          }
+        })
+      );
+      html = gabungHtmlApproval(html, { kode: siteUtama.kode, label: siteUtama.label || labelSite }, remoteEntries.filter(Boolean), sitesLintas, currentView);
+    } else {
+      html = sisipkanPemilihSiteWeb(html, { sites: sitesLintas, activeSite: env.RUMAH, page: pageReq || 'dashboard', token: tokenAktif });
+    }
+  }
+
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
     // Halaman memuat token pengguna: jangan disimpan cache, jangan bocor lewat Referer.
@@ -299,7 +380,6 @@ async function tanganiWeb(request, env, url, ctx) {
     'X-Abadi-Gas-Versi': String(INFO_GAS.versi),
     'X-Abadi-Tulis': h.ringkas || '-',
   };
-  const valid = v.isi && v.isi.indexOf('Masuk dengan Token') === -1;
   if (valid && tokenAktif) {
     headers['Set-Cookie'] = `abadiops_token=${encodeURIComponent(tokenAktif)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`;
   } else if (!valid && paramToken) {
@@ -314,6 +394,21 @@ async function tanganiWeb(request, env, url, ctx) {
 // google.script.run.<fn>(...args). Hanya fungsi yang disebut halaman web (INFO.fungsiWeb); di GAS semua fungsi
 // publik bisa dipanggil, termasuk alat perawatan, dan Worker tidak meniru celah itu. Identitas tetap dari token
 // yang dibawa argumen (fungsi GAS memeriksanya sendiri, misalnya applyTokenString(data.token)).
+function tokenDariPermintaanRun(request, args) {
+  for (const a of args) {
+    if (a && typeof a === 'object' && !Array.isArray(a) && typeof a.token === 'string' && a.token.trim()) {
+      return a.token.trim();
+    }
+  }
+  const cookieHeader = request.headers.get('Cookie') || '';
+  const cm = /(?:^|;\s*)abadiops_token=([^;]+)/.exec(cookieHeader);
+  if (cm) return decodeURIComponent(cm[1]);
+  for (let i = args.length - 1; i >= 0; i--) {
+    if (typeof args[i] === 'string' && args[i].trim().length >= 8) return args[i].trim();
+  }
+  return '';
+}
+
 async function tanganiRun(request, env, url, ctx) {
   if (request.method !== 'POST') return new Response('Hanya POST', { status: 405 });
   const p = profil(env);
@@ -322,8 +417,28 @@ async function tanganiRun(request, env, url, ctx) {
   try { isi = JSON.parse(await request.text()); } catch (_) {}
   const fn = String(isi.fn || '');
   const args = Array.isArray(isi.args) ? isi.args : [];
+  const siteReq = String(isi.site || '').trim().toLowerCase();
   const kirim = (o, tulis) => jawab(o, 'gas-worker-web', env, { 'X-Abadi-Tulis': tulis || '-' });
   if (!INFO_GAS.fungsiWeb.includes(fn)) return kirim({ ok: false, error: `Script function not found: ${fn}` });
+
+  if (env.PINTU && typeof env.PINTU.fetch === 'function'
+      && request.headers.get('X-Tanpa-Lintas') !== '1'
+      && siteReq && siteReq !== env.RUMAH) {
+    const tokenAsal = tokenDariPermintaanRun(request, args);
+    if (!tokenAsal) return kirim({ ok: false, error: 'Token sesi lintas-site tidak ditemukan.' });
+    const rRemote = await panggilRumahLain(env, tokenAsal, siteReq, 'web_run', { fn, args });
+    return new Response(await rRemote.text(), {
+      status: rRemote.status,
+      headers: {
+        ...CORS,
+        'Content-Type': rRemote.headers.get('Content-Type') || 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Abadi-Rumah': siteReq,
+        'X-Abadi-Jalur': 'lintas-site-web',
+      },
+    });
+  }
+
   if (POSISI_PERALIHAN.has(saklar)) return kirim({ ok: false, error: PESAN_PERALIHAN_WEB });
   if (!bolehTulis(saklar, env)) return kirim({ ok: false, error: 'MAR Web rumah ini masih dilayani GAS.' });
   const h = await jalankanDanSimpan(env, p, url, `run:${fn}`, { jarang: sheetJarang(p, '') }, (G) => {
@@ -370,16 +485,22 @@ function siapkanGas(cermin, url, pemicu, env) {
 const ULANG_MUAT = 10;
 const PERLU = new Map();   // kunci → Set sheet yang dimuat utuh
 const PENUH = new Map();   // kunci → Set sheet jarang yang harus dimuat utuh
-let DAFTAR_SHEET = { skema: '', daftar: null, sampai: 0 };
+const SHEET_CACHE = new Map(); // `${skema}:${sheet}` → { sinkron_at, sheetObj }
+let DAFTAR_SHEET = { skema: '', daftar: null, dukungVersi: false, sampai: 0 };
 
-// Nama semua sheet cermin rumah ini (dari cermin_baca semua_sheet), disimpan 5 menit per isolate. null bila
-// gedungnya belum punya cermin_baca dengan p_hanya: Worker lalu memuat seluruh cermin seperti dulu.
-async function semuaSheet(env, skema) {
+// Nama semua sheet cermin rumah ini (dari cermin_baca semua_sheet), disimpan 5 menit per isolate bila
+// cermin_baca belum mengembalikan versi_sheet. Jika versi_sheet tersedia, dipanggil sekali per permintaan
+// (atau saat konflik tulis) agar cache sheet selalu 100% sinkron dengan sinkron_at di cermin_header.
+async function infoCermin(env, skema, { segar = false } = {}) {
   const t = Date.now();
-  if (DAFTAR_SHEET.skema === skema && DAFTAR_SHEET.sampai > t) return DAFTAR_SHEET.daftar;
+  if (!segar && DAFTAR_SHEET.skema === skema && !DAFTAR_SHEET.dukungVersi && DAFTAR_SHEET.sampai > t) {
+    return { semua: DAFTAR_SHEET.daftar, versiSheet: null, meta: null };
+  }
   const c = await bacaCermin(env, skema, { hanya: [] });
-  DAFTAR_SHEET = { skema, daftar: Array.isArray(c.semua_sheet) ? c.semua_sheet : null, sampai: t + 5 * 60 * 1000 };
-  return DAFTAR_SHEET.daftar;
+  const semua = Array.isArray(c.semua_sheet) ? c.semua_sheet : null;
+  const versiSheet = (c && c.versi_sheet && typeof c.versi_sheet === 'object' && !Array.isArray(c.versi_sheet)) ? c.versi_sheet : null;
+  DAFTAR_SHEET = { skema, daftar: semua, dukungVersi: Boolean(versiSheet), sampai: t + 5 * 60 * 1000 };
+  return { semua, versiSheet, meta: c.meta || null };
 }
 
 function himpunan(peta, kunci, awal = []) {
@@ -394,16 +515,17 @@ function sheetTidakAman(pesan) {
 
 // Satu putaran: muat cermin sesuai daftar, siapkan GAS, jalankan kerja. Kembalikan { L, cermin, nilai } atau
 // { belajar: true } bila sheet baru harus dimuat dulu.
-async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu = null }, kerja) {
-  const semua = await semuaSheet(env, p.skema);
-  const perlu = himpunan(PERLU, kunci, p.gas.sheet_dasar || []);
+async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu = null, info = null }, kerja) {
+  const { semua, versiSheet, meta } = info || await infoCermin(env, p.skema);
+  const perAksi = (p.gas.sheet_per_aksi && Array.isArray(p.gas.sheet_per_aksi[kunci])) ? p.gas.sheet_per_aksi[kunci] : [];
+  const perlu = himpunan(PERLU, kunci, [...(p.gas.sheet_dasar || []), ...perAksi]);
   const penuh = himpunan(PENUH, kunci);
   const jarangKini = Object.fromEntries(Object.entries(jarang).filter(([s]) => !penuh.has(s)));
   const tidakDimuat = semua
     ? semua.filter((n) => tanpaMuat.includes(n) || (!perlu.has(n) && !penuh.has(n) && !(n in jarangKini)))
     : tanpaMuat.slice();
   const t0 = Date.now();
-  const cermin = await bacaCermin(env, p.skema, { tidakDimuat, jarang: jarangKini });
+  const cermin = await bacaCermin(env, p.skema, { tidakDimuat, jarang: jarangKini, semua, versiSheet, meta });
   const t1 = Date.now();
   const { L, G } = siapkanGas(cermin, url, pemicu, env);
   let nilai;
@@ -414,16 +536,23 @@ async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu
   const jarangTerbaca = sheetTidakAman(C.tidak_aman).filter((n) => n in jarangKini);
   if (jarangTerbaca.length) { jarangTerbaca.forEach((n) => penuh.add(n)); return { belajar: true }; }
   const muat = `sheet=${semua ? semua.length - tidakDimuat.length : 'semua'}`;
+  if (semua && !nilai.galat && typeof L.__commitScriptCache === 'function') L.__commitScriptCache();
   return { L, cermin, nilai, C, muat, msCermin: t1 - t0, msGas: Date.now() - t1 };
 }
 
 // Aksi baca: tanpa penyimpanan. Gagal tertutup bila GAS membaca sheet yang tidak boleh dimuat
 // (gas.sheet_tidak_dimuat) atau menulis.
 async function jalankanBaca(env, p, url, kunci, kerja) {
+  let info;
+  try {
+    info = await infoCermin(env, p.skema);
+  } catch (e) {
+    return { ok: false, alasan: `cermin tidak terbaca atau GAS gagal disiapkan (${e && e.message})`, msCermin: 0, msGas: 0 };
+  }
   for (let ulang = 1; ulang <= ULANG_MUAT; ulang++) {
     let h;
     try {
-      h = await putaran(env, p, url, kunci, { tanpaMuat: p.gas.sheet_tidak_dimuat || [] }, kerja);
+      h = await putaran(env, p, url, kunci, { tanpaMuat: p.gas.sheet_tidak_dimuat || [], info }, kerja);
     } catch (e) {
       return { ok: false, alasan: `cermin tidak terbaca atau GAS gagal disiapkan (${e && e.message})`, msCermin: 0, msGas: 0 };
     }
@@ -443,11 +572,17 @@ async function jalankanBaca(env, p, url, kunci, kerja) {
 // Seperti di GAS (Sheets tidak transaksional), tulisan tetap disimpan walaupun fungsi kemudian melempar galat;
 // galatnya dikembalikan di nilai.galat. Hasil hanya dikirim bila tulisannya benar-benar tersimpan.
 async function jalankanDanSimpan(env, p, url, kunci, { jarang = {}, pemicu = null }, kerja) {
+  let info;
+  try {
+    info = await infoCermin(env, p.skema, { segar: true });
+  } catch (e) {
+    return { ok: false, alasan: `cermin tidak terbaca atau GAS gagal disiapkan (${e && e.message})`, coba: 1 };
+  }
   let konflik = 0;
   for (let ulang = 1; ulang <= ULANG_MUAT + COBA_TULIS; ulang++) {
     let h;
     try {
-      h = await putaran(env, p, url, kunci, { jarang, pemicu }, kerja);
+      h = await putaran(env, p, url, kunci, { jarang, pemicu, info }, kerja);
     } catch (e) {
       return { ok: false, alasan: `cermin tidak terbaca atau GAS gagal disiapkan (${e && e.message})`, coba: ulang };
     }
@@ -474,9 +609,18 @@ async function jalankanDanSimpan(env, p, url, kunci, { jarang = {}, pemicu = nul
       },
       body: JSON.stringify({ p_skema: p.skema, p_perubahan: perubahan }),
     });
-    if (r.ok) return { ok: true, nilai: perlu(h.nilai), ringkas, coba: ulang, muat: h.muat, keluar: C.keluar || [] };
+    const hapusCacheSheet = (nama) => {
+      SHEET_CACHE.delete(`${p.skema}:${nama}`);
+      for (const k of SHEET_CACHE.keys()) if (k.startsWith(`${p.skema}:jarang:${nama}:`)) SHEET_CACHE.delete(k);
+    };
+    if (r.ok) {
+      for (const s of Object.keys(perubahan)) hapusCacheSheet(s);
+      return { ok: true, nilai: perlu(h.nilai), ringkas, coba: ulang, muat: h.muat, keluar: C.keluar || [] };
+    }
     const galat = await r.text();
     if (!/KONFLIK/.test(galat)) return { ok: false, alasan: `penyimpanan gagal (HTTP ${r.status}: ${galat.slice(0, 160)})`, ringkas, coba: ulang };
+    for (const s of Object.keys(perubahan)) hapusCacheSheet(s);
+    info = await infoCermin(env, p.skema, { segar: true });
     if (++konflik >= COBA_TULIS) return { ok: false, ramai: true, coba: ulang };
   }
   return { ok: false, alasan: 'terlalu banyak sheet yang harus dipelajari untuk pekerjaan ini', coba: ULANG_MUAT + COBA_TULIS };
@@ -484,19 +628,151 @@ async function jalankanDanSimpan(env, p, url, kunci, { jarang = {}, pemicu = nul
 // Jalur API mengembalikan teks jawaban GAS apa adanya; jalur web mengembalikan {nilai} atau {galat}.
 function perlu(n) { return n && Object.prototype.hasOwnProperty.call(n, 'nilai') && typeof n.nilai === 'string' ? n.nilai : n; }
 
-async function bacaCermin(env, skema, { tidakDimuat = [], jarang = {}, hanya } = {}) {
+const SHEET_BERAT_CERMIN = new Set(['WorkOrders_Archive', 'AuditLogs', 'Approvals', 'MechanicPoints', 'WorkOrderTeam', 'ScoringSnapshots']);
+const CERMIN_RETRYABLE_STATUS = new Set([502, 503, 504, 520]);
+const CERMIN_RETRY_DELAY_MS = [120, 300];
+
+async function panggilRpcCermin(env, bodyObj) {
+  for (let percobaan = 0; ; percobaan++) {
+    let r;
+    try {
+      r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/cermin_baca`, {
+        method: 'POST',
+        headers: {
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(bodyObj),
+      });
+    } catch (e) {
+      if (percobaan >= CERMIN_RETRY_DELAY_MS.length) throw e;
+      console.warn(JSON.stringify({ event: 'cermin_baca_retry', rumah: env.RUMAH, status: 'network', percobaan: percobaan + 1 }));
+      await new Promise((resolve) => setTimeout(resolve, CERMIN_RETRY_DELAY_MS[percobaan]));
+      continue;
+    }
+
+    if (r.ok) return r.json();
+
+    const detail = (await r.text()).slice(0, 160);
+    const cfRay = r.headers.get('cf-ray');
+    const error = new Error(`HTTP ${r.status}${cfRay ? ` (cf-ray ${cfRay})` : ''}: ${detail}`);
+    if (!CERMIN_RETRYABLE_STATUS.has(r.status) || percobaan >= CERMIN_RETRY_DELAY_MS.length) throw error;
+
+    console.warn(JSON.stringify({
+      event: 'cermin_baca_retry',
+      rumah: env.RUMAH,
+      status: r.status,
+      percobaan: percobaan + 1,
+      cf_ray: cfRay || null,
+    }));
+    await new Promise((resolve) => setTimeout(resolve, CERMIN_RETRY_DELAY_MS[percobaan]));
+  }
+}
+
+async function bacaCerminTerpecah(env, skema, { semua, tidakDimuat = [], jarang = {} }) {
+  const jarangKunci = Object.keys(jarang);
+  const dimuat = semua.filter((n) => !tidakDimuat.includes(n) && !(n in jarang));
+  const berat = dimuat.filter((n) => SHEET_BERAT_CERMIN.has(n));
+  const ringan = dimuat.filter((n) => !SHEET_BERAT_CERMIN.has(n));
+
+  const batches = [];
+  for (const b of berat) batches.push({ hanya: [b], jarang: {} });
+  for (let i = 0; i < ringan.length; i += 8) {
+    batches.push({ hanya: ringan.slice(i, i + 8), jarang: {} });
+  }
+  if (jarangKunci.length) batches.push({ hanya: jarangKunci, jarang });
+  if (!batches.length) batches.push({ hanya: [], jarang: {} });
+
+  const hasil = await Promise.all(
+    batches.map((b) => panggilRpcCermin(env, { p_skema: skema, p_tidak_dimuat: [], p_jarang: b.jarang, p_hanya: b.hanya }))
+  );
+
+  const gabungan = { meta: hasil[0]?.meta || {}, semua_sheet: hasil[0]?.semua_sheet || semua, sheets: {} };
+  for (const t of tidakDimuat) gabungan.sheets[t] = { tidak_dimuat: true };
+  for (const h of hasil) Object.assign(gabungan.sheets, h?.sheets || {});
+  return gabungan;
+}
+
+async function bacaCermin(env, skema, { tidakDimuat = [], jarang = {}, hanya, semua = null, versiSheet = null, meta = null } = {}) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diisi');
-  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/cermin_baca`, {
-    method: 'POST',
-    headers: {
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ p_skema: skema, p_tidak_dimuat: tidakDimuat, p_jarang: jarang, ...(hanya ? { p_hanya: hanya } : {}) }),
-  });
-  if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 160)}`);
-  return r.json();
+  if (!hanya && Array.isArray(semua) && semua.length) {
+    const dimuat = semua.filter((n) => !tidakDimuat.includes(n) && !(n in jarang));
+    if (versiSheet) {
+      const dariCache = {};
+      const perluAmbil = [];
+      for (const s of dimuat) {
+        const c = SHEET_CACHE.get(`${skema}:${s}`);
+        if (c && c.sinkron_at && versiSheet[s] && c.sinkron_at === versiSheet[s]) {
+          dariCache[s] = c.sheetObj;
+        } else {
+          perluAmbil.push(s);
+        }
+      }
+      const jarangPerluAmbil = [];
+      const jarangKirim = {};
+      for (const s of Object.keys(jarang)) {
+        const kJarang = `${skema}:jarang:${s}:${JSON.stringify(jarang[s])}`;
+        const c = SHEET_CACHE.get(kJarang);
+        if (c && c.sinkron_at && versiSheet[s] && c.sinkron_at === versiSheet[s]) {
+          dariCache[s] = c.sheetObj;
+        } else {
+          jarangPerluAmbil.push(s);
+          jarangKirim[s] = jarang[s];
+        }
+      }
+      if (!perluAmbil.length && !jarangPerluAmbil.length) {
+        const sheets = { ...dariCache };
+        for (const t of tidakDimuat) sheets[t] = { tidak_dimuat: true };
+        return { meta: meta || {}, semua_sheet: semua, sheets };
+      }
+      const ambilSet = new Set([...perluAmbil, ...jarangPerluAmbil]);
+      const tidakDimuatFakt = semua.filter((n) => !ambilSet.has(n));
+      const jumlahBerat = perluAmbil.filter((n) => SHEET_BERAT_CERMIN.has(n)).length;
+      let diambil;
+      if (jumlahBerat >= 2 || perluAmbil.length >= 8) {
+        diambil = await bacaCerminTerpecah(env, skema, { semua, tidakDimuat: tidakDimuatFakt, jarang: jarangKirim });
+      } else {
+        try {
+          diambil = await panggilRpcCermin(env, { p_skema: skema, p_tidak_dimuat: [], p_jarang: jarangKirim, p_hanya: [...perluAmbil, ...jarangPerluAmbil] });
+        } catch (e) {
+          if (String(e?.message || '').includes('57014')) {
+            diambil = await bacaCerminTerpecah(env, skema, { semua, tidakDimuat: tidakDimuatFakt, jarang: jarangKirim });
+          } else {
+            throw e;
+          }
+        }
+      }
+      for (const s of perluAmbil) {
+        const obj = diambil?.sheets?.[s];
+        if (obj && !obj.tidak_dimuat && obj.sinkron_at) {
+          SHEET_CACHE.set(`${skema}:${s}`, { sinkron_at: obj.sinkron_at, sheetObj: obj });
+        }
+      }
+      for (const s of jarangPerluAmbil) {
+        const obj = diambil?.sheets?.[s];
+        if (obj && !obj.tidak_dimuat && obj.sinkron_at) {
+          SHEET_CACHE.set(`${skema}:jarang:${s}:${JSON.stringify(jarang[s])}`, { sinkron_at: obj.sinkron_at, sheetObj: obj });
+        }
+      }
+      const sheets = { ...dariCache, ...(diambil?.sheets || {}) };
+      for (const t of tidakDimuat) sheets[t] = { tidak_dimuat: true };
+      for (const s of Object.keys(dariCache)) sheets[s] = dariCache[s];
+      return { meta: diambil?.meta || meta || {}, semua_sheet: diambil?.semua_sheet || semua, sheets };
+    }
+    const jumlahBerat = dimuat.filter((n) => SHEET_BERAT_CERMIN.has(n)).length;
+    if (jumlahBerat >= 2 || dimuat.length >= 8) {
+      return bacaCerminTerpecah(env, skema, { semua, tidakDimuat, jarang });
+    }
+  }
+  try {
+    return await panggilRpcCermin(env, { p_skema: skema, p_tidak_dimuat: tidakDimuat, p_jarang: jarang, ...(hanya ? { p_hanya: hanya } : {}) });
+  } catch (e) {
+    if (!hanya && Array.isArray(semua) && semua.length && String(e?.message || '').includes('57014')) {
+      return bacaCerminTerpecah(env, skema, { semua, tidakDimuat, jarang });
+    }
+    throw e;
+  }
 }
 
 // Diteruskan apa adanya: status dan jenis isi jawaban GAS tidak diubah. Bila GAS tidak terjangkau, jawabannya
@@ -517,10 +793,17 @@ export function rapikanPem(x) {
   return `-----BEGIN ${m[1]}-----\r\n${isi.match(/.{1,64}/g).join('\r\n')}\r\n-----END ${m[1]}-----\r\n`;
 }
 
-// Script Properties GAS yang disediakan Worker: hanya kunci VAPID notifikasi push (rahasia Worker rumah itu).
+// Script Properties GAS yang disediakan Worker: kunci VAPID push + cap waktu konfigurasi (jika ada).
 function propertiGas(env) {
-  if (!env || !env.VAPID_PRIVATE_PEM || !env.VAPID_PUBLIC_B64URL) return {};
-  return { VAPID_PRIVATE_PEM: rapikanPem(env.VAPID_PRIVATE_PEM), VAPID_PUBLIC_B64URL: String(env.VAPID_PUBLIC_B64URL).trim() };
+  const out = {};
+  if (env && env.VAPID_PRIVATE_PEM && env.VAPID_PUBLIC_B64URL) {
+    out.VAPID_PRIVATE_PEM = rapikanPem(env.VAPID_PRIVATE_PEM);
+    out.VAPID_PUBLIC_B64URL = String(env.VAPID_PUBLIC_B64URL).trim();
+  }
+  if (env && env.KMB_KADALUWARSA_SEJAK) {
+    out.KMB_KADALUWARSA_SEJAK = String(env.KMB_KADALUWARSA_SEJAK).trim();
+  }
+  return out;
 }
 
 const asalUrl = (u) => { try { return new URL(u).host; } catch (_) { return '?'; } };

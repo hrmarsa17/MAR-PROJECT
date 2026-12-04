@@ -8,5 +8,33 @@
  */
 import { buatWorkerRumah } from '../../bersama/gas-rumah.js';
 import * as bundel from '../gas/gas-kamar.js';
+import {
+  APPROVAL_HTML,
+  STYLES_HTML,
+  getThemeCSSProjek,
+  APPROVAL_TEMPLAT,
+} from './ui-projek.js';
 
-export default buatWorkerRumah(bundel);
+export const bundelKmbProjek = {
+  ...bundel,
+  HTML: {
+    ...bundel.HTML,
+    Approval: APPROVAL_HTML,
+    Styles: STYLES_HTML,
+  },
+  gasKamar(L) {
+    const wrapL = Object.create(L);
+    wrapL.__pasangTemplat = (templatAsli, cariGlobalAsli) => {
+      const cariGlobal = (nama) => (
+        nama === 'getThemeCSS' ? getThemeCSSProjek : cariGlobalAsli(nama)
+      );
+      return L.__pasangTemplat(
+        { ...templatAsli, Approval: APPROVAL_TEMPLAT },
+        cariGlobal,
+      );
+    };
+    return bundel.gasKamar(wrapL);
+  },
+};
+
+export default buatWorkerRumah(bundelKmbProjek);

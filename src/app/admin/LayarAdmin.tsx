@@ -155,8 +155,57 @@ interface Bersama {
 
 type FormOrang = BekalAdmin['orang'][number];
 
-const ORANG_BARU = (payRateId: number): FormOrang => ({
-  id: 0, kode: '', nama: '', email: null, peran: 'mechanic', payRateId,
+function hitungSaranKodeOrang(daftar: BekalAdmin['orang'], peran: FormOrang['peran']): string {
+  let awalanRegex: RegExp;
+  let awalanBawaan = 'MECH-';
+  if (peran === 'supervisor') {
+    awalanRegex = /^(SPV|spv|SUPERVISOR)[-_]?(\d+)$/i;
+    awalanBawaan = 'SPV-';
+  } else if (peran === 'superintendent') {
+    awalanRegex = /^(SPT|spt|SUPERINTENDENT)[-_]?(\d+)$/i;
+    awalanBawaan = 'SPT-';
+  } else {
+    awalanRegex = /^(MECH|mech|M)[-_]?(\d+)$/i;
+    awalanBawaan = 'MECH-';
+  }
+
+  let maxNum = 0;
+  let formatAwalan = awalanBawaan;
+  let panjangPad = 3;
+  let adaCocok = false;
+
+  for (const o of daftar) {
+    const kodeVal = String(o.kode || '').trim();
+    const m = kodeVal.match(awalanRegex);
+    if (m && m[1] && m[2]) {
+      adaCocok = true;
+      const digitStr = m[2];
+      const num = parseInt(digitStr, 10);
+      if (!isNaN(num) && num > maxNum) {
+        maxNum = num;
+        formatAwalan = m[1] + (kodeVal.includes('-') ? '-' : (kodeVal.includes('_') ? '_' : ''));
+        panjangPad = digitStr.length;
+      }
+    }
+  }
+
+  if (!adaCocok) {
+    for (const o of daftar) {
+      const kodeVal = String(o.kode || '').trim();
+      const m = kodeVal.match(/^([A-Za-z]+)[-_]?(\d+)$/);
+      if (m && m[2]) {
+        panjangPad = m[2].length;
+        break;
+      }
+    }
+    return awalanBawaan + String(1).padStart(panjangPad, '0');
+  }
+
+  return formatAwalan + String(maxNum + 1).padStart(panjangPad, '0');
+}
+
+const ORANG_BARU = (payRateId: number, saranKode = ''): FormOrang => ({
+  id: 0, kode: saranKode, nama: '', email: null, peran: 'mechanic', payRateId,
   grade: null, aktif: true, akunUji: false, bolehPerforma: false,
   bolehTeknis: false, bolehReport: false, bolehAdmin: false,
   section: [], token: null, jejak: 0,
@@ -185,7 +234,7 @@ function TabOrang({ kirim, sibuk, bekal, akuId }: Bersama) {
         <div className="panel-judul">{bekal.orang.length} orang</div>
         <button
           className="btn-primary btn-sm" disabled={sibuk}
-          onClick={() => setSunting(ORANG_BARU(bekal.tarif[0]?.id ?? 0))}
+          onClick={() => setSunting(ORANG_BARU(bekal.tarif[0]?.id ?? 0, hitungSaranKodeOrang(bekal.orang, 'mechanic')))}
         >+ Tambah orang</button>
       </div>
 
@@ -301,13 +350,30 @@ function ModalOrang({
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label" htmlFor="a-peran">Peran</label>
-                <select id="a-peran" value={f.peran}
-                        onChange={(e) => ubah({ peran: e.target.value as FormOrang['peran'] })}>
-                  <option value="mechanic">Mekanik</option>
-                  <option value="supervisor">Planner / PIC Lapangan (L1)</option>
-                  <option value="superintendent">Manager (L2)</option>
-                </select>
+                <label className="form-label">Peran</label>
+                <div style={{ display: 'flex', gap: '1rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
+                  {[
+                    { val: 'mechanic' as const, label: 'Mekanik' },
+                    { val: 'supervisor' as const, label: 'Planner / PIC Lapangan (L1)' },
+                    { val: 'superintendent' as const, label: 'Manager (L2)' },
+                  ].map((p) => (
+                    <label key={p.val} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer', fontSize: '0.875rem' }}>
+                      <input
+                        type="radio"
+                        name="a-peran"
+                        value={p.val}
+                        checked={f.peran === p.val}
+                        onChange={() => {
+                          const saranLama = hitungSaranKodeOrang(bekal.orang, f.peran);
+                          const saranBaru = hitungSaranKodeOrang(bekal.orang, p.val);
+                          const kodeBaru = (!f.kode || f.kode === saranLama) && !f.id ? saranBaru : f.kode;
+                          ubah({ peran: p.val, kode: kodeBaru });
+                        }}
+                      />
+                      <span>{p.label}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="a-tarif">Tarif <span className="wajib">*</span></label>

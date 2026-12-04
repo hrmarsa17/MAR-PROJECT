@@ -19,6 +19,7 @@ import { SaklarDO } from './saklar-do.js';
 import { verifikasiKataSandi, validasiSesi } from './saklar-auth.js';
 import { tanganiAdminCermin } from './admin-cermin.js';
 import { tanganiMigrasi } from './migrasi.js';
+import { tanganiLintasSite } from './lintas-site.js';
 import PROFIL_RUMAH, { adalahLatihan } from '../../bersama/profil-rumah.js';
 
 export { SaklarDO };
@@ -94,7 +95,7 @@ async function tanyaSupabasePing(rumah, token, env) {
 }
 
 // Badan ping sama dengan yang dikirim PWA lama ke GAS.
-async function tanyaGas(rumah, token, env) {
+async function tanyaGas(rumah, token, env, opsi = {}) {
   if (!rumah.gas) {
     return { rumah, cocok: false, d: { success: false, error: 'Token tidak dikenal / nonaktif' } };
   }
@@ -104,9 +105,11 @@ async function tanyaGas(rumah, token, env) {
     const fetcher = (env && env.GAS_TIRUAN && typeof env.GAS_TIRUAN.fetch === 'function')
       ? env.GAS_TIRUAN.fetch.bind(env.GAS_TIRUAN)
       : fetch;
+    const headers = { 'Content-Type': 'text/plain;charset=utf-8' };
+    if (opsi.tanpaLintas) headers['X-Tanpa-Lintas'] = '1';
     const res = await fetcher(rumah.gas, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers,
       body: JSON.stringify({ token, action: 'ping', data: {} }),
       redirect: 'follow',
       signal: ctrl.signal,
@@ -140,12 +143,12 @@ async function bacaPetaSaklar(env) {
   return peta;
 }
 
-async function periksaSatuRumah(rumah, token, modeSaklar, env) {
+async function periksaSatuRumah(rumah, token, modeSaklar, env, opsi = {}) {
   // Kamar "GAS asli di Worker" sesudah jam mulai (saklar bukan gas): GAS rumah itu ditutup (tambalan tutup GAS), jadi
   // token dikenali lewat Worker rumahnya, yang menjawab `ping` dari cermin seperti GAS. Staging tetap lewat GAS tiruan.
   const profil = PROFIL_RUMAH[String(rumah.kode || '').toLowerCase()];
   if (profil && profil.gas && modeSaklar !== 'gas' && rumah.alamat && !(env && env.GAS_TIRUAN)) {
-    return tanyaGas({ ...rumah, gas: `${String(rumah.alamat).replace(/\/$/, '')}/api` }, token, env);
+    return tanyaGas({ ...rumah, gas: `${String(rumah.alamat).replace(/\/$/, '')}/api` }, token, env, opsi);
   }
   const tanpaGas = !rumah.gas || modeSaklar === 'supabase';
   // Cek di Supabase lebih dulu bila rumah memakai Supabase / dua_cabang atau tanpa GAS
@@ -157,7 +160,7 @@ async function periksaSatuRumah(rumah, token, modeSaklar, env) {
   if (tanpaGas && (!env.GAS_TIRUAN)) {
     return { rumah, cocok: false, d: { success: false, error: 'Token tidak dikenal / nonaktif' } };
   }
-  return tanyaGas(rumah, token, env);
+  return tanyaGas(rumah, token, env, opsi);
 }
 
 async function kenaliRumah(token, env) {
@@ -210,6 +213,11 @@ export default {
           'Access-Control-Allow-Headers': 'Content-Type, Authorization',
         },
       });
+    }
+
+    // Jembatan lintas-site internal antar-Worker via service binding (`https://pintu.internal/internal/lintas-site/*`).
+    if (url.pathname.startsWith('/internal/lintas-site/')) {
+      return tanganiLintasSite(request, env, url, json, { daftarRumah, bacaPetaSaklar, periksaSatuRumah });
     }
 
     // --- Rute Panel Saklar & Admin Terpusat (docs/SAKLAR.md) ---

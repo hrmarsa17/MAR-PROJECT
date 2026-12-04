@@ -12,6 +12,52 @@ Formatnya:
 
 ---
 
+### 2026-12-04 · Aurakha (+ Copilot) · sum
+- Berubah:
+  - SUM Approval Web meminta satu konfirmasi untuk seluruh antrean bulk, lalu menjalankan approval berurutan tanpa modal per-WO.
+  - Tanda Safety Incident setiap WO tetap mengikuti data yang tercatat; untuk mengubah tanda, approval tetap dilakukan satu per satu. Pesan sukses per-WO diganti satu ringkasan hasil di akhir.
+  - Memperbarui `workers/sum/src/ui-approval-transform.js`, hasil generator `workers/sum/src/ui-approval.js`, dan tes `tests/sumUiApproval.test.ts`.
+- Uji: `node tools/kembar/kompilasi-web-sum.mjs`, `node --check workers/sum/src/ui-approval-transform.js`, `node --check workers/sum/src/ui-approval.js`, `npx wrangler deploy --dry-run --config workers/sum/wrangler.toml --env=""`, dan `git diff --check` lulus; `$env:DATABASE_URL='postgresql://test:test@127.0.0.1:5433/test'; npx vitest run tests/sumUiApproval.test.ts` **5/5 lulus**. Percobaan Vitest tanpa `DATABASE_URL` ditolak pagar uji sebelum menjalankan tes.
+- Belum selesai / berikutnya: belum di-deploy atau diuji oleh approver. Tidak ada commit/push karena worktree sudah berisi perubahan staged dan perubahan lain yang belum dipilah; rilis harus memastikan hanya perubahan SUM yang dimaksud ikut tayang.
+
+### 2026-12-04 · Aurakha (+ Copilot) · bersama / sum
+- Berubah:
+  - Memperbaiki penyebab dashboard SUM menghitung ulang agregasi ±10.000 baris di setiap pembukaan: cache `dash1_` kini dapat bertahan dalam satu isolate Worker selama TTL yang ditentukan.
+  - Generasi cache dashboard juga bertahan per-isolate agar perubahan approval membentuk kunci cache baru.
+  - Hasil cache baru dipublikasikan setelah pembacaan cermin lengkap; putaran belajar sheet atau pembacaan yang gagal tidak menyimpan hasil parsial.
+- Uji: `node --check workers/bersama/gas-layanan.js` dan `node --check workers/bersama/gas-rumah.js` lulus; `$env:DATABASE_URL='postgresql://test:test@127.0.0.1:5433/test'; npx vitest run tests/gasCachePersistence.test.ts tests/gasPush.test.ts tests/cerminRpcRetry.test.ts tests/cerminBatchDanProperti.test.ts` **18/18 lulus**; `npx vitest run tests/gasXlsx.test.ts` **6/6 lulus**; Wrangler SUM dry-run lulus. Uji awal tanpa `DATABASE_URL` dihentikan oleh pagar integrasi; pengulangan memakai URL dummy port 5433 dan tidak membuka koneksi database.
+- Belum selesai / berikutnya: belum di-deploy atau diukur pada dashboard produksi terautentikasi. Worktree berisi perubahan lain yang belum dipilah; rilis harus memakai sumber SUM yang persis sama dengan versi live agar perubahan lain tidak ikut terbit.
+
+### 2026-12-04 · Raka (+ OpenCode) · bersama / sum
+- Berubah:
+  - `cermin_baca` kini mengulang pembacaan pada gangguan jaringan dan HTTP 502/503/504/520 sampai dua kali (maksimal tiga percobaan); pembacaan sehat tidak mendapat jeda tambahan.
+  - Log retry hanya memuat rumah, status, percobaan, dan Cloudflare Ray ID. Jika tetap gagal, Ray ID disertakan pada pesan galat untuk penelusuran.
+- Uji: `node --check workers/bersama/gas-rumah.js`; `npx vitest run tests/cerminRpcRetry.test.ts tests/cerminBatchDanProperti.test.ts` (**3/3 lulus**, memakai URL database dummy port 5433 hanya untuk melewati pagar uji; tidak membuka koneksi database); `npx wrangler deploy --dry-run --config workers/sum/wrangler.toml --env=""` lulus.
+- Belum selesai / berikutnya: belum diuji di Worker staging atau produksi dan belum di-deploy. Checkout branch `staging` memiliki perubahan lokal lain; perlu validasi staging sebelum rilis. Retry menangani 520 sementara, bukan gangguan Supabase yang terus-menerus.
+
+### 2026-12-04 · Aurakha (+ Copilot) · sum
+- Berubah:
+  - Merapikan daftar Approval PWA SUM menjadi kartu ringkas dengan detail buka/tutup per WO dan semua WO, serta pilihan Bulk Approval maksimal 50 WO.
+  - Bulk Approval tetap membuka formulir SUM satu per satu; Safety Incident, override, dan keputusan tetap diperiksa lewat alur approval yang sudah ada.
+  - Cache service worker naik dari `mar-sum-v52` ke `mar-sum-v53`.
+  - Approval Web SUM mengganti tautan “Lihat Hasil” dengan animasi berhasil yang hilang setelah 3 detik, lalu kembali ke daftar Approval.
+- Uji: `node --check` pada aset PWA dan modul Approval SUM lulus; `node scripts\uji-serahan-token.mjs` lulus 32/32; dry-run Wrangler staging lulus; uji terfokus `tests/sumUiApproval.test.ts` lulus 5/5 dengan konfigurasi sementara yang tidak memuat `.env` (konfigurasi sementara dihapus setelah uji).
+- Deploy & verifikasi:
+  - Staging `abadiops-sum-staging` versi `a4835b17-7078-446b-82d6-fa3893833abb`; GET `/`, `/sw.js`, dan `/app.js` lulus (root HTTP 200, cache `mar-sum-v53`, kontrol expand/bulk terdeteksi).
+  - Produksi `abadiops-sum` versi `63e003f3-026e-4e4a-8396-bab75eb31a51`: canary 1% lalu 100%; `wrangler deployments list` mengonfirmasi 100%. Verifikasi live: root HTTP 200, cache `mar-sum-v53`, kontrol expand/bulk terdeteksi. Rollback tersedia ke versi sebelumnya `1d3f2a23-b4eb-42ba-bb69-806ab3af1d1d`.
+  - Pemeriksaan hanya memakai GET tanpa token; tidak ada aksi Approval atau penulisan data.
+- Belum selesai / berikutnya: approver SUM belum menguji klik langsung dengan akunnya. Tidak ada commit/push Git karena branch `staging` di worktree utama berisi perubahan lokal lain; deploy dilakukan dari worktree rilis terisolasi.
+
+### 2026-12-04 · Aurakha (+ Copilot) · sum
+- Berubah:
+  - Menyamakan Approval Web SUM dengan pola ringkas KMB Projek: kartu WO horizontal, ringkasan unit/pekerjaan/tim, expand detail per kartu dan semua kartu, pilihan sampai 50 WO, serta bulk approval berurutan yang tetap melewati konfirmasi dan pemeriksaan SUM per WO.
+  - UI dibungkus dari template Approval SUM yang ada; data, endpoint, dan handler backend tidak diganti.
+- Uji & deploy:
+  - `node tools\kembar\kompilasi-web-sum.mjs`, `node --check` pada modul SUM, dan `npx vitest run tests\sumUiApproval.test.ts` (3/3 lulus; URL DATABASE_URL uji lokal port 5433 hanya untuk melewati pagar test).
+  - Wrangler dry-run staging lulus. Deploy Worker staging `abadiops-sum-staging` versi `0df57227-8fc0-44b7-89fa-09b66915d968`; `/api/sehat` dan route Approval dengan token palsu merespons HTTP 200, header menyatakan tanpa tulisan.
+  - Deploy bertahap Worker produksi `abadiops-sum`: versi `1d3f2a23-b4eb-42ba-bb69-806ab3af1d1d` dari 1% ke 100%. `/api/sehat` dan route Approval dengan token palsu merespons HTTP 200; tidak ada aksi Approval atau penulisan data yang dijalankan.
+- Belum selesai / berikutnya: belum diuji klik oleh approver SUM dengan tokennya. Tidak ada commit/push Git karena branch `staging` memiliki perubahan lokal lain yang tidak terkait; deployment dibuat dari worktree terisolasi agar perubahan itu tidak ikut tayang.
+
 ### 2026-12-04 · Gabriel (+ Antigravity) · kmbbupr
 - Berubah:
   - Deploy pembaruan PWA BUPR (`pwa/kmbbupr/app.js`, `pwa/kmbbupr/index.html`, `pwa/kmbbupr/sw.js` dengan `CACHE = 'mar-projek-v8'`) ke Worker produksi `abadiops-kmbbupr` (`https://kmbbupr.abadiops.com`, Version ID `6374d088-9137-4e1d-bcc2-278fd5cb58a2`).

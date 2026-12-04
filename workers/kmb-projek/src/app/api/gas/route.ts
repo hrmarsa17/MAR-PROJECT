@@ -76,10 +76,10 @@ export async function POST(req: Request) {
       reqEngine !== 'GAS';
 
     // =========================================================================
-    // JALUR SUPABASE (Aktif saat engine=SUPABASE dan saklar aktif)
+    // JALUR SUPABASE (Aktif saat engine=SUPABASE atau saklar aktif)
     // Sesuai Tahap 4: Aksi baca dialihkan ke Supabase Cermin
     // =========================================================================
-    if (isSupabaseSelected && !pakaiAppsScript()) {
+    if (isSupabaseSelected || !pakaiAppsScript()) {
       if (action === 'ping' && token) {
         const pingRes = await bacaPingSupabase(token, system);
         return Response.json(pingRes, {

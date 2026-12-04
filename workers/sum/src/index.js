@@ -8,5 +8,33 @@
  */
 import { buatWorkerRumah } from '../../bersama/gas-rumah.js';
 import * as bundel from '../gas/gas-kamar.js';
+import {
+  APPROVAL_HTML,
+  APPROVAL_TEMPLAT,
+} from './ui-approval.js';
+import { transformSumDashboard } from './ui-dashboard-transform.js';
 
-export default buatWorkerRumah(bundel);
+export const bundelSumApproval = {
+  ...bundel,
+  HTML: {
+    ...bundel.HTML,
+    Approval: APPROVAL_HTML,
+    Main: transformSumDashboard(bundel.HTML.Main),
+  },
+  gasKamar(L) {
+    const wrapL = Object.create(L);
+    wrapL.__pasangTemplat = (templatAsli, cariGlobalAsli) => (
+      L.__pasangTemplat(
+        {
+          ...templatAsli,
+          Approval: APPROVAL_TEMPLAT,
+          Main: transformSumDashboard(templatAsli.Main),
+        },
+        cariGlobalAsli,
+      )
+    );
+    return bundel.gasKamar(wrapL);
+  },
+};
+
+export default buatWorkerRumah(bundelSumApproval);

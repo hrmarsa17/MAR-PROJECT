@@ -433,6 +433,7 @@
         <span id="judulModalBaris">Tambah / Ubah</span>
         <button type="button" class="btn btn-secondary btn-sm" onclick="tutupModalBaris()">✕</button>
       </div>
+      <div id="modalBarisAlert" class="alert alert-err hidden" style="margin-bottom:0.6rem;"></div>
       <div id="isiModalBaris" style="max-height:62vh; overflow:auto;"></div>
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary" onclick="tutupModalBaris()">Batal</button>
@@ -1045,7 +1046,7 @@
     // ── Form tambah/ubah baris (pengguna atau config) ──────────────
 
     function tebakIdBerikutnya(daftarId, role) {
-      const polaRole = role === 'supervisor' ? /^spv/i : role === 'superintendent' ? /^(supt|spt)/i : /^(mech|mnt|ves|tyre)/i;
+      const polaRole = role === 'unit' ? /^unit/i : role === 'supervisor' ? /^spv/i : role === 'superintendent' ? /^(supt|spt)/i : /^(mech|mnt|ves|tyre)/i;
       const kandidat = [];
       for (const raw of daftarId) {
         const s = String(raw || '').trim();
@@ -1061,7 +1062,7 @@
         if (!perPrefix[k.prefix] || k.num > perPrefix[k.prefix].num) perPrefix[k.prefix] = k;
       }
       const pilihan = Object.values(perPrefix).sort((a, b) => b.num - a.num)[0];
-      if (!pilihan) return role === 'supervisor' ? 'SPV-001' : role === 'superintendent' ? 'SUPT-001' : 'MECH-001';
+      if (!pilihan) return role === 'unit' ? 'UNIT-001' : role === 'supervisor' ? 'SPV-001' : role === 'superintendent' ? 'SUPT-001' : 'MECH-001';
       const nextNum = pilihan.num + 1;
       const pad = Math.max(pilihan.pad, String(nextNum).length);
       return pilihan.prefix + String(nextNum).padStart(pad, '0');
@@ -1109,12 +1110,18 @@
       const awal = {};
       s.kolom.forEach((h, j) => { awal[h] = b ? b.tampil[j] : ''; });
 
-      // Auto-suggest next mechanic_id saat tambah baris baru di sheet pengguna (Config_Mechanics)
+      // Auto-suggest ID berikutnya saat tambah baris baru (mechanic_id di Config_Mechanics, unit_id di Config_Units)
       const isMechanics = (jenis === 'pengguna' || s.sheet === 'Config_Mechanics');
-      const jId = isMechanics ? s.kolom.findIndex((h) => String(h).trim() === 'mechanic_id') : -1;
+      const isUnits = (s.sheet === 'Config_Units');
+      const idColName = isMechanics ? 'mechanic_id' : isUnits ? 'unit_id' : '';
+      const jId = idColName ? s.kolom.findIndex((h) => String(h).trim().toLowerCase() === idColName) : -1;
       if (!b && jId >= 0 && !awal[s.kolom[jId]]) {
         const daftarId = (s.baris || []).map((x) => x.tampil[jId]).filter(Boolean);
-        awal[s.kolom[jId]] = tebakIdBerikutnya(daftarId, 'mechanic');
+        awal[s.kolom[jId]] = tebakIdBerikutnya(daftarId, isUnits ? 'unit' : 'mechanic');
+      }
+      if (!b && isMechanics) {
+        const jRole = s.kolom.findIndex((h) => String(h).trim().toLowerCase() === 'role');
+        if (jRole >= 0 && !awal[s.kolom[jRole]]) awal[s.kolom[jRole]] = 'mechanic';
       }
 
       FORM = { jenis, sheet: s.sheet, versi: s.versi, baris: b ? b.baris : null, kunci: b ? b.tampil[0] : undefined, awal };
@@ -1123,54 +1130,66 @@
       const sectionDaftar = ((d && d.section) || (DATA_PENGGUNA && DATA_PENGGUNA.section) || []).map((x) => Array.isArray(x) ? x[0] : x);
       const posisiDaftar = (d && d.posisi) || (DATA_PENGGUNA && DATA_PENGGUNA.posisi) || [];
       const gradeDaftar = (d && d.grade) || (DATA_PENGGUNA && DATA_PENGGUNA.grade) || [];
+      const ratePosisi = (d && d.rate_posisi) || (DATA_PENGGUNA && DATA_PENGGUNA.rate_posisi) || {};
+      const rateKeys = Object.keys(ratePosisi).sort((x, y) => (ratePosisi[x].rate - ratePosisi[y].rate) || x.localeCompare(y));
+
+      const pilihanKolom = {
+        position: posisiDaftar, posisi: posisiDaftar,
+        grade: gradeDaftar, golongan: gradeDaftar,
+        section: sectionDaftar,
+        unit_scope: [...sectionDaftar, 'global', 'others'],
+        unit_type: [],
+        unit_model: [],
+      };
+      function buatSelectPilihan(id, label, opsi, v) {
+        return `<select id="${id}" class="form-control" onchange="cekPilihanBaru(this, '${escapeHtml(label)}')">
+          <option value="">(kosong)</option>
+          ${opsi.map((o) => `<option value="${escapeHtml(o)}" ${o === v ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
+          <option value="__baru__" style="color:var(--primary); font-weight:600;">+ Ketik nilai baru...</option>
+        </select>`;
+      }
 
       document.getElementById('isiModalBaris').innerHTML = s.kolom.map((h, j) => {
         // Sel berumus (🧮): dihitung otomatis seperti di spreadsheet (keputusan 15 Nov), tidak diisi langsung.
         const berumus = b ? ((s.rumus_sel || {})[b.baris] || []).includes(j) : (s.rumus_templat || []).includes(j);
         const id = 'f_' + j, v = awal[h], nama = String(h).trim().toLowerCase(), lbl = labelKolom(h, j) + (s.uang[j] ? ' 💰' : '') + (berumus ? ' 🧮' : '') + (j === 0 ? ' (kunci)' : '');
         let isian;
+        let catatanTambahan = '';
         if (s.jenis[j] === 'boolean') {
           isian = `<select id="${id}" class="form-control">${['', 'TRUE', 'FALSE'].map((o) => `<option value="${o}" ${o === v ? 'selected' : ''}>${o || '(kosong)'}</option>`).join('')}</select>`;
         } else if (jenis === 'pengguna' && nama === 'role' && peran.length) {
           const pilihan = peran.map(([pid]) => pid);
           if (v && !pilihan.includes(v)) pilihan.push(v);
           isian = `<select id="${id}" class="form-control" onchange="saatRoleBerubah(this)">${['', ...pilihan].map((o) => `<option value="${escapeHtml(o)}" ${o === v ? 'selected' : ''}>${escapeHtml((peran.find((p) => p[0] === o) || [o, o || '(kosong)'])[1])}</option>`).join('')}</select>`;
-        } else if (nama === 'position' || nama === 'posisi') {
-          const dariSheet = (s.baris || []).map((x) => x.tampil[j]).filter(Boolean);
-          const opsi = Array.from(new Set([...posisiDaftar, ...dariSheet, v])).filter(Boolean);
-          isian = `<select id="${id}" class="form-control" onchange="cekPilihanBaru(this, '${escapeHtml(labelKolom(h, j))}')">
-            <option value="">(kosong)</option>
-            ${opsi.map((o) => `<option value="${escapeHtml(o)}" ${o === v ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
-            <option value="__baru__" style="color:var(--primary); font-weight:600;">+ Ketik nilai baru...</option>
-          </select>`;
-        } else if (nama === 'grade' || nama === 'golongan') {
-          const dariSheet = (s.baris || []).map((x) => x.tampil[j]).filter(Boolean);
-          const opsi = Array.from(new Set([...gradeDaftar, ...dariSheet, v])).filter(Boolean);
-          isian = `<select id="${id}" class="form-control" onchange="cekPilihanBaru(this, '${escapeHtml(labelKolom(h, j))}')">
-            <option value="">(kosong)</option>
-            ${opsi.map((o) => `<option value="${escapeHtml(o)}" ${o === v ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
-            <option value="__baru__" style="color:var(--primary); font-weight:600;">+ Ketik nilai baru...</option>
-          </select>`;
-        } else if (nama === 'section') {
-          const dariSheet = (s.baris || []).map((x) => x.tampil[j]).filter(Boolean);
-          const opsi = Array.from(new Set([...sectionDaftar, ...dariSheet, v])).filter(Boolean);
-          if (opsi.length) {
-            isian = `<select id="${id}" class="form-control" onchange="cekPilihanBaru(this, '${escapeHtml(labelKolom(h, j))}')">
-              <option value="">(kosong)</option>
-              ${opsi.map((o) => `<option value="${escapeHtml(o)}" ${o === v ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
-              <option value="__baru__" style="color:var(--primary); font-weight:600;">+ Ketik nilai baru...</option>
-            </select>`;
-          } else {
-            isian = `<input type="text" id="${id}" class="form-control" value="${escapeHtml(v)}">`;
-          }
+        } else if (nama === 'position' && rateKeys.length) {
+          const vNorm = String(v || '').trim().toLowerCase();
+          const opsiRate = rateKeys.map((k) => {
+            const info = ratePosisi[k];
+            const teks = `${k} — Rp ${Number(info.rate).toLocaleString('id-ID')}/poin${info.deskripsi ? ' (' + info.deskripsi + ')' : ''}`;
+            return `<option value="${escapeHtml(k)}" ${k === vNorm ? 'selected' : ''}>${escapeHtml(teks)}</option>`;
+          }).join('');
+          const tidakCocok = vNorm && vNorm !== '-' && !Object.prototype.hasOwnProperty.call(ratePosisi, vNorm)
+            ? `<option value="${escapeHtml(v)}" selected>⚠️ ${escapeHtml(v)} (tidak ada rate_${escapeHtml(vNorm)} — jatuh ke Rp 1!)</option>` : '';
+          isian = `<select id="${id}" class="form-control"><option value="" ${!vNorm ? 'selected' : ''}>(kosong — khusus non-mekanik)</option>${vNorm === '-' ? '<option value="-" selected>- (non-mekanik)</option>' : ''}${opsiRate}${tidakCocok}</select>`;
+          catatanTambahan = '<div style="font-size:0.75rem; color:var(--text-muted);">💰 Kunci ke rate_&lt;position&gt; di Config_BaseSettings. Wajib diisi untuk mekanik agar tidak jatuh ke Rp 1/poin.</div>';
+        } else if (Object.prototype.hasOwnProperty.call(pilihanKolom, nama)) {
+          const dariSheet = (s.baris || []).map((x) => String(x.tampil[j] || '').trim()).filter(Boolean);
+          const opsi = Array.from(new Set([...pilihanKolom[nama], ...dariSheet, v])).filter(Boolean);
+          isian = (opsi.length || nama === 'unit_type' || nama === 'unit_model' || nama === 'unit_scope')
+            ? buatSelectPilihan(id, labelKolom(h, j), opsi, v)
+            : `<input type="text" id="${id}" class="form-control" value="${escapeHtml(v)}">`;
         } else {
-          const petunjuk = s.jenis[j] === 'tanggal' ? 'YYYY-MM-DD atau YYYY-MM-DD JJ:MM' : s.jenis[j] === 'angka' ? 'angka' : '';
+          const petunjuk = nama === 'email' && jenis === 'pengguna'
+            ? 'kosong = otomatis <id>@mar.local'
+            : (s.jenis[j] === 'tanggal' ? 'YYYY-MM-DD atau YYYY-MM-DD JJ:MM' : s.jenis[j] === 'angka' ? 'angka' : '');
           isian = `<input type="text" id="${id}" class="form-control" value="${escapeHtml(v)}" placeholder="${escapeHtml(petunjuk)}">`;
         }
         if (berumus) isian = isian.replace(/^<(select|input)/, '<$1 disabled title="Dihitung otomatis dari rumus spreadsheet"');
-        const tambahan = (berumus ? '<div style="font-size:0.75rem; color:var(--text-muted);">🧮 Dihitung otomatis dari rumus; ubah kolom masukannya.</div>' : '');
+        const tambahan = (berumus ? '<div style="font-size:0.75rem; color:var(--text-muted);">🧮 Dihitung otomatis dari rumus; ubah kolom masukannya.</div>' : '') + catatanTambahan;
         return `<div class="form-group" style="margin-bottom:0.6rem;"><label for="${id}" style="font-weight:600;">${escapeHtml(lbl)} <span style="font-weight:400; color:var(--text-muted); font-size:0.75rem;">${escapeHtml(s.jenis[j])}</span></label>${isian}${tambahan}</div>`;
       }).join('');
+      const ma = document.getElementById('modalBarisAlert');
+      if (ma) { ma.className = 'alert alert-err hidden'; ma.textContent = ''; }
       document.getElementById('modalBaris').classList.remove('hidden');
     }
 
@@ -1185,8 +1204,9 @@
         r = await panggilAdmin(aksi, { ...badan, konfirmasi_uang: true });
       }
       if (!r.success) {
-        pesan(idPesan, r.error || 'Gagal menyimpan.');
-        if (r._status === 409) { jenis === 'pengguna' ? muatPengguna() : muatConfig(); }
+        const modalTerbuka = !document.getElementById('modalBaris').classList.contains('hidden');
+        pesan(modalTerbuka ? 'modalBarisAlert' : idPesan, r.error || 'Gagal menyimpan.');
+        if (r._status === 409 && r.konflik) { jenis === 'pengguna' ? muatPengguna() : muatConfig(); }
         return null;
       }
       return r;
@@ -1195,14 +1215,25 @@
     async function simpanBaris() {
       if (!FORM) return;
       const s = sheetUntuk(FORM.jenis);
+      const f = FORM, d = dataUntuk(f.jenis);
       const nilai = {};
+      const semua = {};
       s.kolom.forEach((h, j) => {
         const el = document.getElementById('f_' + j);
         if (!el) return;
-        if (FORM.baris === null ? el.value !== '' : el.value !== FORM.awal[h]) nilai[h] = el.value;
+        semua[String(h).trim().toLowerCase()] = el.value;
+        if (f.baris === null ? el.value !== '' : el.value !== f.awal[h]) nilai[h] = el.value;
       });
+      const ratePosisi = (d && d.rate_posisi) || (DATA_PENGGUNA && DATA_PENGGUNA.rate_posisi) || {};
+      if (f.jenis === 'pengguna' && Object.keys(ratePosisi).length) {
+        const roleEfektif = String(semua.role || 'mechanic').trim().toLowerCase() || 'mechanic';
+        const posNorm = String(semua.position || '').trim().toLowerCase();
+        if (roleEfektif === 'mechanic' && (!posNorm || posNorm === '-' || !Object.prototype.hasOwnProperty.call(ratePosisi, posNorm))) {
+          pesan('modalBarisAlert', 'Kolom position wajib dipilih sesuai tarif di Config_BaseSettings (kalau kosong/tidak cocok, rate akan jatuh ke Rp 1/poin).');
+          return;
+        }
+      }
       if (!Object.keys(nilai).length) { tutupModalBaris(); return; }
-      const f = FORM, d = dataUntuk(f.jenis);
       const badan = { rumah: d.rumah, baris: f.baris, kunci: f.kunci, versi: f.versi, nilai, ...(f.jenis === 'config' ? { sheet: f.sheet } : {}) };
       const btn = document.getElementById('btnSimpanBaris');
       btn.disabled = true;
