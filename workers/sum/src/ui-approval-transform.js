@@ -1,9 +1,11 @@
 export const SUM_BULK_SCRIPT = `
 var sumBulkQueue = [];
 var sumBulkRunning = false;
+var sumBulkAwaitingConsent = false;
 var sumBulkClosingProgrammatically = false;
 var sumBulkTotal = 0;
 var sumBulkSucceeded = 0;
+var sumBulkSafetyIncident = false;
 
 function sumRefreshBulkBar() {
   var checks = document.querySelectorAll('#pendingGrid .sum-wo-check');
@@ -103,6 +105,8 @@ function sumToggleAllWoDetails() {
 function sumStopBulkApproval() {
   sumBulkQueue = [];
   sumBulkRunning = false;
+  sumBulkAwaitingConsent = false;
+  sumBulkSafetyIncident = false;
   var grid = document.getElementById('pendingGrid');
   if (grid) grid.style.pointerEvents = '';
   sumRefreshBulkBar();
@@ -146,7 +150,7 @@ function sumApproveNext() {
   currentApproveStatus = wo.status;
   currentApproveCard = card;
   var safetyCheck = document.getElementById('approveSafetyCheck');
-  if (safetyCheck) safetyCheck.checked = wo.safety_incident === true;
+  if (safetyCheck) safetyCheck.checked = sumBulkSafetyIncident;
   confirmApproveWO();
 }
 
@@ -162,23 +166,92 @@ function sumAfterBulkApprove(woId) {
   }, 450);
 }
 
+function sumUpdateBulkSafetyHint() {
+  if (!sumBulkAwaitingConsent) return;
+  var check = document.getElementById('approveSafetyCheck');
+  var hint = document.getElementById('approveSafetyHint');
+  if (!check || !hint) return;
+  if (check.indeterminate) {
+    hint.textContent = 'Tanda Safety Incident pada pilihan ini bercampur. Pilih satu nilai untuk diterapkan ke semua WO terpilih.';
+    return;
+  }
+  var changed = 0;
+  var data = typeof pendingApprovalsData === 'undefined' ? [] : pendingApprovalsData;
+  for (var i = 0; i < sumBulkQueue.length; i++) {
+    for (var j = 0; j < data.length; j++) {
+      if (String(data[j].id) === String(sumBulkQueue[i])) {
+        if ((data[j].safety_incident === true) !== check.checked) changed++;
+        break;
+      }
+    }
+  }
+  var text = 'Pilihan Safety Incident berlaku untuk semua WO terpilih. Pada Approval Final, WO dengan insiden mendapat 0 poin.';
+  if (changed) text += ' Pilihan ini mengubah tanda Safety Incident pada ' + changed + ' WO.';
+  hint.textContent = text;
+}
+
+function sumHandleApproveConfirm() {
+  if (!sumBulkAwaitingConsent) {
+    confirmApproveWO();
+    return;
+  }
+  var safetyCheck = document.getElementById('approveSafetyCheck');
+  if (!safetyCheck || safetyCheck.indeterminate) {
+    alert('Pilih satu nilai Safety Incident untuk semua WO sebelum melanjutkan.');
+    return;
+  }
+  sumBulkSafetyIncident = safetyCheck.checked;
+  sumBulkAwaitingConsent = false;
+  sumBulkRunning = true;
+  sumBulkClosingProgrammatically = true;
+  closeApproveModal();
+  sumBulkClosingProgrammatically = false;
+  sumRefreshBulkBar();
+  sumApproveNext();
+}
+
 function sumStartBulkApproval() {
-  if (sumBulkRunning) return;
+  if (sumBulkRunning || sumBulkAwaitingConsent) return;
   var checks = document.querySelectorAll('#pendingGrid .sum-wo-check');
   var selected = [];
   for (var i = 0; i < checks.length && selected.length < 50; i++) {
     if (checks[i].checked) selected.push(String(checks[i].getAttribute('data-wo-id')));
   }
   if (!selected.length) return;
-  if (!confirm('Setujui ' + selected.length + ' WO terpilih? Safety Incident tiap WO mengikuti tanda yang sudah tercatat. Untuk mengubah tandanya, approve WO satu per satu.')) return;
+  var modal = document.getElementById('approveModal');
+  var number = document.getElementById('approveWoNumber');
+  var level = document.getElementById('approveLevelText');
+  var safetyCheck = document.getElementById('approveSafetyCheck');
+  var confirmButton = document.getElementById('approveConfirmBtn');
+  if (!modal || !number || !level || !safetyCheck || !confirmButton) {
+    alert('Form konfirmasi bulk approval tidak tersedia. Muat ulang halaman sebelum melanjutkan.');
+    return;
+  }
   sumBulkQueue = selected;
   sumBulkTotal = selected.length;
   sumBulkSucceeded = 0;
-  sumBulkRunning = true;
+  sumBulkAwaitingConsent = true;
+  var data = typeof pendingApprovalsData === 'undefined' ? [] : pendingApprovalsData;
+  var incidentCount = 0;
+  for (var j = 0; j < selected.length; j++) {
+    for (var k = 0; k < data.length; k++) {
+      if (String(data[k].id) === selected[j]) {
+        if (data[k].safety_incident === true) incidentCount++;
+        break;
+      }
+    }
+  }
+  number.textContent = selected.length + ' WO terpilih';
+  level.textContent = 'Konfirmasi satu kali untuk seluruh antrean. Approval tetap diproses berurutan.';
+  safetyCheck.checked = incidentCount === selected.length;
+  safetyCheck.indeterminate = incidentCount > 0 && incidentCount < selected.length;
+  safetyCheck.onchange = sumUpdateBulkSafetyHint;
+  confirmButton.disabled = false;
+  confirmButton.textContent = '✓ Konfirmasi Bulk Approve';
+  sumUpdateBulkSafetyHint();
   var grid = document.getElementById('pendingGrid');
   if (grid) grid.style.pointerEvents = 'none';
-  sumRefreshBulkBar();
-  sumApproveNext();
+  modal.classList.add('show');
 }
 
 sumRefreshBulkBar();
@@ -270,6 +343,12 @@ export function transformSumApproval(html) {
     '<div class="wo-card sum-compact-card" data-wo-id="<?= wo.id ?>">',
     'pending card',
   );
+  output = replaceOnce(
+    output,
+    'onclick="confirmApproveWO()"',
+    'onclick="sumHandleApproveConfirm()"',
+    'approval confirm button',
+  );
 
   const cardStart = output.indexOf('<div class="wo-card sum-compact-card"');
   const headerStart = output.indexOf('<div class="wo-header">', cardStart);
@@ -298,7 +377,7 @@ export function transformSumApproval(html) {
     (block) => replaceOnce(
       block,
       'function closeApproveModal() {\n',
-      'function closeApproveModal() {\n      if (sumBulkRunning && !sumBulkClosingProgrammatically) sumStopBulkApproval();\n',
+      'function closeApproveModal() {\n      if ((sumBulkRunning || sumBulkAwaitingConsent) && !sumBulkClosingProgrammatically) sumStopBulkApproval();\n',
       'close approve modal',
     ),
     'closeApproveModal',
