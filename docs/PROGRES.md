@@ -12,6 +12,15 @@ Formatnya:
 
 ---
 
+### 2026-12-04 · Aurakha (+ Copilot) · bersama / sum
+- Berubah:
+  - Approval Web SUM membuka tab dengan filter **Masuk hari ini** menurut zona waktu WITA. Pending yang lebih lama tetap dapat dibuka melalui **Semua dimuat**; penyaringan ini di browser dan tidak mengurangi jumlah data yang diminta dari server.
+  - Panel Saklar menambahkan **Log Aktivitas Sistem MAR** untuk event operasional seperti WO dibuat, diajukan, dan disetujui; log Pusat Admin juga digabungkan. Aksi umum diberi label yang mudah dibaca, batas 100 catatan, akses memakai sesi panel, dan rumah latihan dikecualikan.
+  - Mengganti baca AuditLogs langsung via PostgREST yang gagal HTTP 406 dengan RPC `public.cermin_log_aktivitas`; SQL baru mengembalikan hanya 100 event terakhir per rumah.
+  - Jika satu sumber log gagal dibaca, panel menampilkan peringatan dan tetap menunjukkan sumber yang tersedia. Riwayat pembalikan saklar tetap pada tabel Durable Object yang sudah ada.
+- Uji: PGlite mengonfirmasi RPC membatasi hasil ke 100 event terbaru dan menolak skema yang bukan cermin; `node --check` untuk modul SUM dan Pintu, `git diff --check`, serta Wrangler dry-run Pintu dan SUM lulus. `npx vitest run --config vitest.safe.config.ts tests\sumUiApproval.test.ts tests\adminCerminLog.test.ts` **10/10 lulus**; konfigurasi sementara tidak memuat `.env` dan dihapus sesudah uji.
+- Belum selesai / berikutnya: SQL RPC belum diterapkan di Supabase, dan perubahan belum push/deploy. Checkout berada di branch `staging` dan worktree berisi perubahan serta artefak lokal lain, jadi perlu staging dan pemilahan sumber rilis sebelum diterapkan. Filter tanggal hanya menyaring kartu yang sudah dimuat server.
+
 ### 2026-12-04 · Aurakha (+ Copilot) · sum
 - Diperiksa: GET publik `/api/sehat` mengonfirmasi rumah SUM memakai saklar `supabase`. Wrangler staging dry-run berhasil membundel Worker, tetapi memberi peringatan konfigurasi `env.staging` tidak memiliki `SAKLAR`.
 - Belum di-deploy ke Cloudflare: checkout berada di branch `staging`, 179 commit di depan `origin/main`; merilis Worker dari sumber ini dapat membawa perubahan lain yang belum ditinjau untuk produksi. Artefak lokal tidak disertakan.

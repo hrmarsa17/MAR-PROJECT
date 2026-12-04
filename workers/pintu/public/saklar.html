@@ -258,6 +258,39 @@
             </table>
           </div>
         </div>
+
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>Log Aktivitas Sistem MAR</span>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <select id="pilihRumahLogMar" class="form-control" aria-label="Pilih rumah untuk log MAR"></select>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="muatLogMar()">🔄 Muat Log</button>
+            </div>
+          </div>
+          <div class="info-banner">
+            Menampilkan hingga 100 perubahan terbaru dari aktivitas aplikasi MAR dan Pusat Admin. Saat rumah masih memakai
+            GAS, catatan aplikasi muncul setelah sinkron cermin berikutnya. Riwayat pembalikan saklar tercatat pada tabel di atas.
+          </div>
+          <div id="logMarAlert" class="alert hidden"></div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Rumah</th>
+                  <th>Sumber</th>
+                  <th>Perubahan</th>
+                  <th>Objek</th>
+                  <th>Oleh</th>
+                  <th>Rincian</th>
+                </tr>
+              </thead>
+              <tbody id="logMarBody">
+                <tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Pilih rumah lalu muat log.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- TAB B: PENGGUNA & TOKEN (cermin Config_Mechanics + ApiTokens setiap rumah) -->
@@ -601,6 +634,14 @@
 
     function perbaruiDropdownRumah() {
       perbaruiTabRumah();
+      const logSelect = document.getElementById('pilihRumahLogMar');
+      if (logSelect) {
+        const pilihanLama = logSelect.value || 'semua';
+        const rumahAktif = DAFTAR_RUMAH.filter((r) => !r.latihan && !String(r.kode || '').startsWith('latihan_'));
+        logSelect.innerHTML = '<option value="semua">Semua rumah</option>' +
+          rumahAktif.map((r) => `<option value="${escapeHtml(r.kode)}">${escapeHtml(r.nama)}</option>`).join('');
+        logSelect.value = pilihanLama === 'semua' || rumahAktif.some((r) => r.kode === pilihanLama) ? pilihanLama : 'semua';
+      }
     }
 
     // ── SAKLAR MIGRASI (docs/SAKLAR.md rancangan 14 Nov 2026; server: src/migrasi.js + src/saklar-do.js) ──────────
@@ -1279,6 +1320,43 @@
           + r.log.map((x) => `<tr><td>${escapeHtml(new Date(x.waktu).toLocaleString('id-ID'))}</td><td>${escapeHtml(x.sheet)}</td><td>${escapeHtml(x.aksi)}</td><td>${x.baris ?? ''}</td><td>${escapeHtml(x.kunci || '')}</td><td>${escapeHtml(x.oleh)}</td><td>${x.uang ? '💰' : ''}</td><td style="max-width:260px; font-size:0.75rem;">${escapeHtml(ringkas(x.sebelum))}</td><td style="max-width:260px; font-size:0.75rem;">${escapeHtml(ringkas(x.sesudah))}</td></tr>`).join('')
           + '</tbody></table>';
       } catch (e) { isi.textContent = 'Gagal: ' + e.message; }
+    }
+
+    async function muatLogMar() {
+      const tbody = document.getElementById('logMarBody');
+      const rumah = document.getElementById('pilihRumahLogMar').value || 'semua';
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Memuat log…</td></tr>';
+      pesan('logMarAlert', '');
+      try {
+        const r = await panggilAdmin('log-mar', { rumah });
+        if (!r.success) throw new Error(r.error || 'Gagal memuat log MAR.');
+        if (r.peringatan && r.peringatan.length) {
+          pesan('logMarAlert', r.peringatan.join(' '), 'warn');
+        }
+        if (!r.log.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Belum ada catatan perubahan.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = r.log.map((x) => {
+          const waktu = x.waktu
+            ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: x.zona_waktu || 'Asia/Jakarta' }).format(new Date(x.waktu))
+            : '—';
+          const detail = x.detail == null ? '' : (typeof x.detail === 'string' ? x.detail : JSON.stringify(x.detail, null, 2));
+          const objek = [x.objek, x.kunci].filter(Boolean).join(' · ');
+          return `<tr>
+            <td>${escapeHtml(waktu)}</td>
+            <td>${escapeHtml(x.nama_rumah || x.rumah)}</td>
+            <td>${escapeHtml(x.sumber)}</td>
+            <td>${escapeHtml(x.label || x.aksi)}</td>
+            <td>${escapeHtml(objek)}</td>
+            <td>${escapeHtml(x.oleh)}</td>
+            <td>${detail ? `<details><summary>Lihat rincian</summary><pre style="white-space:pre-wrap; max-width:420px; font-size:0.75rem;">${escapeHtml(detail)}</pre></details>` : '—'}</td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = '';
+        pesan('logMarAlert', 'Gagal memuat log aktivitas MAR: ' + e.message, 'warn');
+      }
     }
 
     function escapeHtml(s) {

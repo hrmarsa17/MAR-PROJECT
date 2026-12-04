@@ -130,6 +130,12 @@ Saklar dioperasikan dari **satu panel visual di domain pintu**. Daftar kamar dan
 - GAS membaca saklar rumahnya sendiri dari pintu, dengan cache singkat. Ini bagian dari tambalan "tutup GAS".
 - Setiap perubahan dicatat otomatis, hingga 50 riwayat terakhir, di Durable Object (siapa, kapan, dari → ke, alasan). Saat terjadi pembalikan produksi, catatan itu disalin ke tabel di bawah.
 
+**Log Aktivitas Sistem MAR (baca-saja)**
+- Panel menampilkan hingga 100 perubahan terbaru dari `audit_logs` rumah dan `public.cermin_admin_log`. Aksi umum seperti pembuatan WO dan persetujuan diberi label yang mudah dibaca. Riwayat perubahan posisi saklar tetap berada di tabel riwayat Durable Object di atas.
+- Log aplikasi dibaca melalui RPC `public.cermin_log_aktivitas`, yang hanya mengembalikan 100 baris terbaru agar seluruh sheet AuditLogs tidak perlu dikirim ke Worker. SQL ada di `db/bersama/cermin_log_aktivitas.sql` dan harus diterapkan sebelum fitur ini dapat membaca log aplikasi.
+- Log dibaca setelah sesi panel terverifikasi; Worker Pintu memakai kunci service-role di server. Rumah latihan tidak ditampilkan.
+- Saat salah satu sumber log gagal dibaca, panel tetap menampilkan sumber yang tersedia dan memberi peringatan. Kegagalan log tidak mengubah atau menghalangi operasi saklar.
+
 **Yang sudah dibangun (14 Nov malam, branch `staging`)**
 - **Prosedur Mulai/Kembali:** `workers/pintu/src/migrasi.js` (kesehatan cermin, rute `/saklar/api/migrasi/*`, langkah-langkah) dan `SaklarDO` (mesin langkah dengan alarm Durable Object; kegagalan selalu berakhir di posisi aman: mulai → `gas`, kembali → `supabase`). Di produksi ubah manual hanya untuk membatalkan `menutup`; tombol mulai terkunci sampai `gas.jalan_kembali_siap` di `config/rumah.json` bernilai `true`.
 - **Kunci tulis di database:** `cermin_tulis` menolak skema asli (`TERKUNCI`, HTTP 423) kecuali izin dibuka prosedur (`public.cermin_izin_tulis`, `public.cermin_atur_izin_tulis`).

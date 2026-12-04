@@ -640,13 +640,119 @@ async function daftarLog(env, p) {
     headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
   });
   if (!r.ok) throw new Galat(`log admin tidak terbaca (HTTP ${r.status})`, 502);
-  return { success: true, rumah: p.kode, log: await r.json() };
+  const log = await r.json();
+  if (!Array.isArray(log)) throw new Galat('Bentuk log admin tidak sah.', 502);
+  return { success: true, rumah: p.kode, log };
+}
+
+function detailAudit(value) {
+  if (typeof value !== 'string') return value == null ? null : value;
+  try { return JSON.parse(value); } catch (_) { return value; }
+}
+
+const LABEL_AKSI_LOG = {
+  create_wo: 'WO dibuat',
+  start_wo: 'Pekerjaan WO dimulai',
+  finish_wo: 'Pekerjaan WO selesai',
+  mechanic_submit_work: 'WO diajukan mekanik',
+  supervisor_approve: 'WO disetujui Supervisor',
+  supervisor_reject: 'WO ditolak Supervisor',
+  superintendent_approve: 'WO disetujui Superintendent',
+  superintendent_reject: 'WO ditolak Superintendent',
+  others_job_submit: 'Pekerjaan lain diajukan',
+  others_job_approve: 'Pekerjaan lain disetujui',
+  others_job_reject: 'Pekerjaan lain ditolak',
+  approve_transfer: 'Permintaan transfer disetujui',
+  reject_transfer: 'Permintaan transfer ditolak',
+  kembalikan_ke_mekanik: 'WO dikembalikan ke mekanik',
+  wo_cancelled: 'WO dibatalkan',
+  approve_l2_massal: 'WO disetujui massal',
+  approve_l2_september: 'WO disetujui massal',
+};
+
+function labelAksiLog(value) {
+  const aksi = String(value || '');
+  return LABEL_AKSI_LOG[aksi.toLowerCase()] || aksi;
+}
+
+async function daftarAuditAplikasi(env, p) {
+  const rows = await rpc(env, 'cermin_log_aktivitas', { p_skema: p.skema });
+  if (!Array.isArray(rows)) throw new Galat(`Bentuk AuditLogs rumah ${p.kode} tidak sah.`, 502);
+  return rows.map((row) => {
+    if (!row || !row.data || typeof row.data !== 'object') {
+      throw new Galat(`Baris AuditLogs rumah ${p.kode} tidak memiliki data yang sah.`, 502);
+    }
+    const data = row.data;
+    return {
+      rumah: p.kode,
+      nama_rumah: p.nama,
+      zona_waktu: p.zona_waktu || 'Asia/Jakarta',
+      waktu: data.timestamp || '',
+      sumber: 'Aplikasi MAR',
+      aksi: data.action || '',
+      label: labelAksiLog(data.action),
+      objek: data.entity_type || '',
+      kunci: data.entity_id || '',
+      oleh: data.user_email || '',
+      detail: detailAudit(data.details),
+    };
+  });
+}
+
+export async function daftarLogAktivitasMar(env, kodeRumah = 'semua') {
+  const tersedia = daftarRumah(env).filter((r) => !String(r.kode || '').toLowerCase().startsWith('latihan_'));
+  const kode = String(kodeRumah || 'semua').trim().toLowerCase();
+  const kodeTerpilih = kode === 'semua'
+    ? tersedia.map((r) => String(r.kode).toLowerCase())
+    : tersedia.filter((r) => String(r.kode).toLowerCase() === kode).map((r) => String(r.kode).toLowerCase());
+  if (!kodeTerpilih.length) throw new Galat(`Rumah "${kode}" tidak tersedia untuk log MAR.`, 404);
+
+  const peringatan = [];
+  const logPerRumah = await Promise.all(kodeTerpilih.map(async (kodeAktif) => {
+    const p = profil(env, kodeAktif);
+    const [hasilAplikasi, hasilAdmin] = await Promise.allSettled([
+      daftarAuditAplikasi(env, p),
+      daftarLog(env, p),
+    ]);
+    const auditAplikasi = hasilAplikasi.status === 'fulfilled' ? hasilAplikasi.value : [];
+    const auditAdmin = hasilAdmin.status === 'fulfilled' ? hasilAdmin.value.log : [];
+    for (const [sumber, hasil] of [['Aplikasi MAR', hasilAplikasi], ['Pusat Admin', hasilAdmin]]) {
+      if (hasil.status === 'rejected') {
+        const alasan = hasil.reason;
+        const pesan = alasan && typeof alasan.message === 'string' ? alasan.message : 'Sumber log tidak dapat dibaca.';
+        peringatan.push(`${sumber} · ${p.nama}: ${pesan.slice(0, 240)}`);
+      }
+    }
+    return [
+      ...auditAplikasi,
+      ...auditAdmin.map((entry) => ({
+        rumah: p.kode,
+        nama_rumah: p.nama,
+        zona_waktu: p.zona_waktu || 'Asia/Jakarta',
+        waktu: entry.waktu || '',
+        sumber: 'Pusat Admin',
+        aksi: entry.aksi || '',
+        label: labelAksiLog(entry.aksi),
+        objek: entry.sheet || '',
+        kunci: entry.kunci || '',
+        oleh: entry.oleh || '',
+        detail: { sebelum: entry.sebelum || null, sesudah: entry.sesudah || null, uang: !!entry.uang },
+      })),
+    ];
+  }));
+  const log = logPerRumah.flat();
+  log.sort((a, b) => {
+    const waktuA = Date.parse(a.waktu);
+    const waktuB = Date.parse(b.waktu);
+    return (Number.isFinite(waktuB) ? waktuB : 0) - (Number.isFinite(waktuA) ? waktuA : 0);
+  });
+  return { success: true, rumah: kode, log: log.slice(0, 100), peringatan };
 }
 
 /**
  * POST /saklar/api/admin/<aksi>, badan JSON berisi { rumah, … }. Aksi:
  *   pengguna, pengguna/simpan, pengguna/hapus, token/terbit, token/cabut,
- *   config, config/simpan, config/hapus, log
+ *   config, config/simpan, config/hapus, log, log-mar
  */
 export async function tanganiAdminCermin(request, env, url, json, bacaPetaSaklar) {
   if (request.method !== 'POST') return json({ success: false, error: 'Metode tidak didukung' }, 405);
@@ -655,6 +761,7 @@ export async function tanganiAdminCermin(request, env, url, json, bacaPetaSaklar
   try { body = await request.json(); } catch (_) { return json({ success: false, error: 'Format JSON salah' }, 400); }
   const aksi = url.pathname.replace(/^\/saklar\/api\/admin\//, '').replace(/\/+$/, '');
   try {
+    if (aksi === 'log-mar') return json(await daftarLogAktivitasMar(env, body.rumah));
     const p = profil(env, body.rumah);
     if (aksi === 'log') return json(await daftarLog(env, p));
     const izin = await izinTulis(env, p, bacaPetaSaklar);
