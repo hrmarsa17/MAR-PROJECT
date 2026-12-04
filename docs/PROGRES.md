@@ -12,6 +12,97 @@ Formatnya:
 
 ---
 
+### 2026-12-04 · Gabriel (+ Antigravity) · kmbbupr
+- Berubah:
+  - Deploy pembaruan PWA BUPR (`pwa/kmbbupr/app.js`, `pwa/kmbbupr/index.html`, `pwa/kmbbupr/sw.js` dengan `CACHE = 'mar-projek-v8'`) ke Worker produksi `abadiops-kmbbupr` (`https://kmbbupr.abadiops.com`, Version ID `6374d088-9137-4e1d-bcc2-278fd5cb58a2`).
+  - Uji: `node --check` pada `pwa/kmbbupr/{app.js,sw.js}` lolos, `node scripts/uji-serahan-token.mjs kmbbupr` **8/8 lulus**, dan verifikasi live `/sw.js` (`mar-projek-v8`), `/`, `/app.js` HTTP `200`.
+- Belum selesai / berikutnya: selesai.
+
+### 2026-12-04 · Aurakha (+ Copilot) · kmbtra + kmb-projek + kmbbupr
+- Berubah:
+  - Mengganti tombol “Lihat Hasil” pada Approval Web KMB TRA dengan animasi centang berhasil; redirect otomatis 3 detik tetap dipertahankan.
+  - Memeriksa PWA KMB Projek: daftar Approval ringkas, expand detail dan bulk selection sudah ada; cache saat ini `mar-projek-v18`, jadi tidak dibuat ulang.
+- Deploy & verifikasi: `npx wrangler deploy --config workers\kmb\wrangler.toml --env="" --message "KMB TRA approval success animation"` berhasil ke Cloudflare Worker `abadiops-kmb`, Version ID `adfa5a0b-53dc-40bd-a873-4f4ced498baf` (100%). `curl.exe ... https://kmbtra.abadiops.com/web?page=approvals` mengembalikan HTTP 200 tanpa kredensial; tidak ada aksi Approval/data yang dijalankan.
+- Uji: `node tools\kembar\kompilasi-web-kmb.mjs`, `node --check workers\kmb\src\ui-projek.js`, `$env:DATABASE_URL='postgresql://test:test@127.0.0.1:5433/test'; npx vitest run tests/kmbUiProjek.test.ts` (2/2 lulus), dan `npx wrangler deploy --dry-run --config workers\kmb\wrangler.toml --env=""` lulus (peringatan bundler lama).
+- Belum selesai / berikutnya: belum ada uji interaktif oleh approver; source Approval Web BUPR dan KMB Projek tidak tersedia di checkout ini, jadi tombol di dua rumah itu belum diubah. Tidak ada commit/push Git karena worktree `staging` berisi perubahan lain yang belum terselesaikan. SUM tetap menunggu migrasi.
+
+### 2026-12-04 · Aurakha (+ Copilot) · kmbbupr + kmb-projek
+- Berubah:
+  - Menambahkan kontrol **Tampilkan semua** untuk halaman Approval lintas-site saat jumlah antrean melebihi kartu yang dimuat awal. Tombol membawa query dan token sesi saat meminta semua kartu; daftar awal tetap dibatasi agar ringan.
+- Uji: `node --check workers\bersama\lintas-site-web.js` lulus. Setelah pagar uji menolak `DATABASE_URL` kosong, `npx vitest run tests/lintasSiteWeb.test.ts` dijalankan dengan URL uji lokal port 5433 (tanpa koneksi database): 5/5 lulus. `git diff --check -- docs/PROGRES.md` lulus.
+- Belum selesai / berikutnya: belum diuji di Worker staging/produksi dan belum di-deploy; BUPR GAS asli tidak ada di repo publik.
+
+### 2026-12-04 · Aurakha (+ Copilot) · kmbbupr
+- Berubah:
+  - Merapikan tampilan Approval PWA BUPR di layar ponsel tanpa mengubah aksi atau alur data: ringkasan WO menjadi dua kolom, tombol dirapikan dalam grid dengan target sentuh lebih besar, dan kontras detail diperjelas.
+  - Menaikkan cache service worker dari `mar-projek-v7` ke `mar-projek-v8` agar CSS baru dimuat.
+- Uji: `node --check pwa\kmbbupr\app.js`, `node --check pwa\kmbbupr\sw.js`, parsing dua blok CSS, `git diff --check`, dan `node scripts\uji-serahan-token.mjs` (32/32 lulus). Preview browser lokal pada lebar 390 px memakai data contoh: tidak ada overflow horizontal, ringkasan 2 kolom, dan semua tombol aksi setinggi 40 px.
+- Belum selesai / berikutnya: belum diuji di HP nyata dan belum di-deploy; tidak ada login produksi atau aksi backend.
+
+### 2026-12-03 · Gabriel (+ Antigravity) · kmb (kmbtra)
+- Berubah:
+  - Menyamakan tampilan UI **KMB V2 (`kmbtra`)** dengan **KMB Projek / BUPR** dan menerapkan **Bulk Approve** di Web & PWA (tanpa `clasp push` ke GAS):
+    * **MAR Web (`workers/kmb/web/`, `workers/kmb/src/ui-projek.js`, `workers/kmb/src/index.js`, `tools/kembar/kompilasi-web-kmb.mjs`)**:
+      - Memasang tema enterprise hijau olive (`Theme.js` & `Styles.html`: `--primary:#4F633F`, `--tertiary-*`, `.btn-utama`, `.sub-nav-tab.active`) lewat pembungkus `bundelKmbProjek` (`L.__pasangTemplat`) sehingga seluruh halaman MAR Web KMB V2 mengikuti tema KMB Projek meski `gas-kamar.js` dibangun ulang.
+      - Memperbarui `Approval.html` ke tata letak horizontal ringkas (`#pendingGrid .wo-list-layout`, `.wo-list-item`, `.wo-list-main-row`, tombol `Buka Semua Detail` / `Pilih Semua di Halaman Ini`, bilah aksi melayang `N / 50 WO Dipilih`, popover konfirmasi per-WO Safety/Redo, dan modal antrean sekuensial `startBulkApproveProcess`), dengan tetap mempertahankan fitur khusus KMB V2 (`expiredDilaporkan` `#kdlSpanduk`, tabel `Detail Tyre` `wo.tyre.isian`, penjaga mundur 24 jam L1 `USER_ROLE === 'supervisor' && wo.batas_mundur_at` + `#modalOvMundurNote`, preservasi mekanik nonaktif pada override tim, serta menu `Create WO` & `📋 WO Saya` untuk mekanik).
+    * **PWA (`pwa/kmb/index.html`, `pwa/kmb/app.js`, `pwa/kmb/sw.js`)**:
+      - Menerapkan tema hijau olive (`#4F633F`), tata letak responsif `.compact-wo-item`, `Buka/Tutup Semua Detail`, `Pilih Semua`, quick actions (`✏️ Edit`, `↩ Kembalikan` via aksi `kembalikan_ke_mekanik`, `🚫 Batal`, `✗ Tolak`), bilah mengambang `#bulkFloatingBar`, `#bulkConfirmModal`, dan `#bulkProgressModal` (terintegrasi Outbox IndexedDB & Background Sync).
+      - Tetap menjaga kekhususan KMB V2: `wo.kembar`, `wo.putaran > 1`, detail ban `wo.tyre.isian` (`_tyreDetailHtmlPwa`), `expired` / `report_expired` / `reopen_expired`, serta `ambilTokenSerahan`/`masukDariPintu`.
+      - Menaikkan `CACHE` di `pwa/kmb/sw.js` dari `mar-v96` ke `mar-v97`.
+  - Uji & Deploy:
+    * Menambah `tests/kmbUiProjek.test.ts` (2/2 lulus: template `Approval` dengan data ban & kadaluwarsa + jalur `GET /web?page=approvals` Worker).
+    * `vitest` 6 file (**18/18 lulus**); `node scripts/uji-serahan-token.mjs` (**32/32 lulus**); `node --check` bersih untuk `pwa/kmb/{app.js,sw.js}` & `workers/kmb/src/{index.js,ui-projek.js}`.
+    * `wrangler deploy --dry-run` sukses, lalu deploy ke `abadiops-kmb` (Version ID `73bdfe81-e104-4b9f-be3f-6d16267fe460`) dan verifikasi live asset pada `https://kmbtra.abadiops.com/{,app.js,sw.js,web?page=approvals}` (HTTP `200`, `mar-v97`, `#4F633F`, `bulkConfirmModal`, `openBulkApproveModal`).
+- Belum selesai / berikutnya: approver L1/L2 KMB V2 mengetes langsung layar `/web?page=approvals` dan PWA `kmbtra.abadiops.com` memakai token masing-masing (hard refresh bila cache lama masih aktif sampai `mar-v97` terpasang).
+
+### 2026-12-03 · Gabriel (+ Antigravity) · bersama / sum / kmb (kmbtra)
+- Berubah:
+  - Memperbaiki 2 penghambat pra-migrasi produksi pada `sum` dan `kmbtra` (KMB V2):
+    * **SUM (`workers/bersama/gas-rumah.js`)**: memecah pembacaan `cermin_baca` (`bacaCerminTerpecah`) secara paralel per sheet berat (`WorkOrders_Archive`, `Approvals`, `MechanicPoints`, `AuditLogs`, `WorkOrderTeam`, `ScoringSnapshots`) plus fallback saat galat `57014`, sehingga `pull_monitoring` SUM bebas dari Postgres `statement timeout` (`1801 ms`, HTTP `200`, `gas-worker`).
+    * **KMB TRA (`workers/bersama/gas-rumah.js`, `workers/kmb/wrangler.toml`)**: meneruskan `KMB_KADALUWARSA_SEJAK = "1791649282675"` (dari `AuditLogs KADALUWARSA_AKTIF 2026-10-10T16:21:22.675Z`) lewat `propertiGas(env)`, sehingga aturan kadaluwarsa 24 jam & batas mundur aktif kembali (`kadaluwarsa_aktif: true`, `expired: 20`, `expired_dilaporkan: 9` — sama dengan GAS).
+    * Menambah uji `tests/cerminBatchDanProperti.test.ts`.
+  - Uji & Deploy:
+    * `vitest` 6 file (**27/27 lulus**).
+    * Deploy ulang `abadiops-sum` (`dcfeec8c-d866-4c8e-809c-f97f789219cd`), `abadiops-sum-latihan`, `abadiops-kmb` (`4da881f0-a4f2-403a-ac39-79857b5dc7da`), dan `abadiops-kmb-latihan` (`dc43e4c8-5114-4b29-9c7b-a2f80019bcac`).
+    * Verifikasi live `?uji=supabase` mengonfirmasi `SUM pull_monitoring` (`200`, `1801 ms`) dan `KMBTRA pull_create_refs` / `pull_monitoring` sama dengan GAS.
+    * Memicu workflow GitHub `Cermin` (`cermin.yml` `47082735032`) pada `17:06 WIB` agar umur cermin kembali `<= 120` menit.
+- Belum selesai / berikutnya: menunggu run `Cermin` `47082735032` selesai (±17:20 WIB), lalu Gabriel menekan **Mulai migrasi** di Panel Saklar (`abadiops.com/saklar`) yang otomatis menutup GAS (`menutup`) sebelum beralih ke `supabase`.
+
+### 2026-12-03 · Gabriel (+ Antigravity) · sum
+- Berubah:
+  - Menyamakan kode cadangan dan bundel Worker web backend `sum` (SUM V2, skrip `1k_A_KER…`, deployment `AKfycbzB5EUJ…`) ke **GAS versi 201** (*Filter is_active mechanics on Create WO*):
+    * Memperbarui `config/rumah.json` `sum.gas.versi` dari `199` -> `201`.
+    * Menyinkronkan salinan `gas-backup/sum/` ke GAS versi 201 (`ApiService.js`, `ConfigService.js`, `Router.js`, `Sheets.js`, `WorkOrder.html`, beserta berkas penjaga terkait).
+    * Membundel ulang `workers/sum/gas/gas-kamar.js` via `node tools/kembar/bundel-gas.mjs --kamar=sum` (versi `201`, 83 berkas, sidik `2ee492aadb35`).
+    * Men-deploy Worker `abadiops-sum` (`sum.abadiops.com`, ID `7f49583e-e7de-4fe5-9029-5ec0e6e00266`) dan `abadiops-sum-latihan` (`latihan-sum.abadiops.com`, ID `36118ed7-0f5b-4d63-b595-3ad9708d27e5`).
+  - Uji: `vitest` 26/26 lulus dan `/api/sehat` mengonfirmasi `gas_di_worker.versi = 201` (`sidik: 2ee492aadb35`).
+- Belum selesai / berikutnya: -
+
+### 2026-12-03 · Gabriel (+ Antigravity) · kmb (kmbtra)
+- Berubah:
+  - Menyamakan kode cadangan dan bundel Worker web backend `kmbtra` (KMB TRA / V2, skrip `17sBKK-…`, deployment `AKfycbwlwlQv…`) ke **GAS versi 301** (*Fix saringNonaktif reading live Config_Mechanics*):
+    * Memperbarui `config/rumah.json` `kmbtra.gas.versi` dari `299` -> `301`.
+    * Menyinkronkan perubahan GAS v301 (`ConfigService.js`, `Router.js`, `Sheets.js`) ke `gas-backup/kmb-v2/`.
+    * Membundel ulang `workers/kmb/gas/gas-kamar.js` via `node tools/kembar/bundel-gas.mjs --kamar=kmbtra` (versi `301`, 106 berkas, sidik `d149b3ad3ee4`).
+    * Membangun/men-deploy Worker `abadiops-kmb` (`kmbtra.abadiops.com`, ID `63469778-910e-4224-93ae-0270772b2e66`) dan `abadiops-kmb-latihan` (`latihan-kmbtra.abadiops.com`, ID `8fba7205-ef06-481c-870f-21da881db8eb`).
+  - Uji: `vitest` 26/26 lulus (`rumahLatihan`, `sandiMigrasi`, `lintasSite*`), `wrangler deploy --dry-run` (`--env=""` & `--env latihan`), serta verifikasi `/api/sehat` mengonfirmasi `gas_di_worker.versi = 301` (`sidik: d149b3ad3ee4`).
+- Belum selesai / berikutnya: -
+
+### 2026-12-02 · Gabriel (+ Antigravity) · bersama / kmbbupr
+- Berubah:
+  - Membangun fitur **Akses Lintas-Site (1 Token BUPR -> BUPR + KMB Projek)** tanpa memindahkan/menggabungkan data WO antar skema dan tanpa hardcode user/token di kode (`AGENTS.md` §5):
+    * **Database (`db/bersama/akses_lintas_rumah.sql`)**: tabel `public.akses_lintas_rumah` (akses `service_role` saja) dengan pemetaan aktif `kmbbupr` (`SPT-001`) -> `kmbprojek` (`SUPT-002`) di Gedung 1.
+    * **Pintu (`workers/pintu/src/lintas-site.js`, `workers/pintu/src/index.js`, `workers/pintu/wrangler.toml`)**: rute internal `https://pintu.internal/internal/lintas-site/{akses,panggil}` (menolak domain publik dengan 403), service binding `RUMAH_KMBBUPR` & `RUMAH_KMBPROJEK`, verifikasi token pemanggil via `cermin_baca` saat saklar bukan `gas` (bebas loopback Worker), penukaran token tujuan `SUPT-002` di server-to-server + pembersihan token tujuan dari keluaran HTML/API.
+    * **Worker API (`workers/bersama/lintas-site-api.js`, `workers/bersama/gas-rumah.js`)**: `ping` memperkaya `result.sites`; `pull_pending`, `pull_active`, `pull_approved`, `pull_rejected`, `pull_transfers`, `pull_my_wos`, dan `pull_monitoring` digabungkan dengan penanda `_site` & `_site_label`; aksi `pull_create_refs` dan aksi tulis (`create_wo`, `approve_l2`, `save_override`, dll.) mendukung `site` tujuan. User 1-site tidak berubah sama sekali.
+    * **MAR Web (`workers/bersama/lintas-site-web.js`, `workers/bersama/gas-web.js`, `workers/bersama/gas-rumah.js`)**: halaman Approval menggabungkan WO kedua site, memasang lencana site sejajar di dalam `.wo-row-badges` (bersama Level 1/2 dan Mekanik) maupun `.wo-header-right`, menambahkan filter site bar, menggabungkan `pendingApprovalsData` & `ABADI_MECHANICS_BY_SITE` untuk Override, serta menambahkan site switcher untuk `Create WO`, `Reports`, `Performa`, `Monitoring`, `Teknis`, `Koreksi HM/KM` dan meneruskan `POST /web/run` sesuai site.
+    * **PWA BUPR (`pwa/kmbbupr/app.js`, `pwa/kmbbupr/index.html`, `pwa/kmbbupr/sw.js`)**: filter site, badge site sejajar di `.c-badges-wrap` / `.cardTop`, pemilih site pada Create WO + `refsBySite` di IndexedDB, penerusan `site` pada outbox & bulk approve, cache naik ke `mar-projek-v7`.
+  - Uji & Deploy:
+    * `vitest`: `lintasSitePintu` (3/3), `lintasSiteApi` (3/3), `lintasSiteWeb` (4/4), `rumahLatihan` (9/9), `sandiMigrasi` (7/7) -> 26/26 lulus.
+    * `scripts/uji-serahan-token.mjs`: 32/32 lulus.
+    * Deploy produksi: `abadiops-pintu` (`00482269-f99f-4ed2-8838-0c3b79bcce9f`) dan `abadiops-kmbbupr` (`67e38972-6111-43da-b7a3-adcde9613cb1`).
+    * Verifikasi live read-only: login `abadiops.com` dengan token `SPT-001`, API `ping`/`pull_*`/`pull_create_refs`, Web `approvals`/`create`/`reports` untuk kedua site lulus tanpa kebocoran token, dan user 1-site (`SPV-P2-01`) tetap terisolasi.
+- Belum selesai / berikutnya: uji klik aksi tulis langsung (Create WO / Approve / Export Payroll) di aplikasi atau web produksi oleh Pak Frans menggunakan token BUPR-nya.
+
 ### 2026-11-20 · Raka (+ Antigravity) · kmbbupr
 - Berubah:
   - Memperbarui formulir **Buat WO Mandiri Mekanik** di PWA BUPR (`pwa/kmbbupr/app.js`):
