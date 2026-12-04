@@ -13,6 +13,11 @@ Formatnya:
 ---
 
 ### 2026-12-04 · Aurakha (+ Copilot) · sum
+- Diperiksa: GET publik `/api/sehat` mengonfirmasi rumah SUM memakai saklar `supabase`. Wrangler staging dry-run berhasil membundel Worker, tetapi memberi peringatan konfigurasi `env.staging` tidak memiliki `SAKLAR`.
+- Belum di-deploy ke Cloudflare: checkout berada di branch `staging`, 179 commit di depan `origin/main`; merilis Worker dari sumber ini dapat membawa perubahan lain yang belum ditinjau untuk produksi. Artefak lokal tidak disertakan.
+- Berikutnya: siapkan sumber rilis SUM bersih yang cocok dengan versi live, selesaikan verifikasi staging, lalu rilis bertahap sesuai panduan.
+
+### 2026-12-04 · Aurakha (+ Copilot) · sum
 - Berubah:
   - Daftar WO terbaru di Dashboard Web SUM kini hanya menampilkan WO yang dibuat pada bulan berjalan, mengikuti cakupan statistik dashboard.
   - Antrean pending tetap mencakup semua periode agar WO lama yang belum selesai tidak tersembunyi. Statistik dan leaderboard sudah memakai bulan berjalan.
