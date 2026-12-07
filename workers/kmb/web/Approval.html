@@ -2272,7 +2272,8 @@
             var el = document.getElementById('bulk_log_' + item.id);
             if (el) {
               el.className = 'bulk-log-item fail';
-              el.innerHTML = '<span>❌ ' + (item.wo_number || item.id) + '</span><span>Koneksi terputus</span>';
+              var errMsg = (err && err.message) ? String(err.message) : 'Koneksi terputus';
+              el.innerHTML = '<span>❌ ' + escapeHtml(item.wo_number || item.id) + '</span><span>' + escapeHtml(errMsg) + '</span>';
             }
             updateBulkBarUI();
             step(index + 1);

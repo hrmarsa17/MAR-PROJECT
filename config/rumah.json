@@ -129,7 +129,17 @@
         "web:km": ["WorkOrders", "WorkOrders_Archive", "Config_Units"]
       },
       "sheet_tidak_dimuat": ["ProcessedOps", "AuditLogs"],
-      "sheet_jarang_tulis": { "ProcessedOps": "op_id", "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } }
+      "sheet_jarang_tulis": { "ProcessedOps": "op_id", "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } },
+      "sheet_jarang_wo": {
+        "aksi": ["run:handleSupervisorApprove", "run:handleSuperintendentApprove", "api:approve_l1", "api:approve_l2"],
+        "sheet": {
+          "WorkOrders_Archive": "id",
+          "Approvals": "wo_id",
+          "ScoringSnapshots": "wo_id",
+          "MechanicPoints": "wo_id",
+          "WorkOrderTeam": "wo_id"
+        }
+      }
     }
   },
   "kmbprojek": {

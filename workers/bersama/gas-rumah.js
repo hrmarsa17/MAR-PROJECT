@@ -211,7 +211,8 @@ async function jalankanApiLokal(env, url, ctx, teks, isi, aksi, p, saklar) {
   const tulisDiWorker = (p.gas.aksi_tulis_worker || []).includes(aksi) && bolehTulis(saklar, env);
 
   if (tulisDiWorker) {
-    const h = await jalankanDanSimpan(env, p, url, `tulis:${aksi}`, { jarang: sheetJarang(p, String(isi.op_id || '')) }, (G) => {
+    const woId = String((isi && isi.wo_id) || '').trim();
+    const h = await jalankanDanSimpan(env, p, url, `tulis:${aksi}`, { jarang: sheetJarang(p, String(isi.op_id || ''), `api:${aksi}`, woId) }, (G) => {
       const keluar = G.doPost(buatPermintaanPost(teks));
       return keluar && keluar.getContent ? keluar.getContent() : '';
     });
@@ -441,7 +442,9 @@ async function tanganiRun(request, env, url, ctx) {
 
   if (POSISI_PERALIHAN.has(saklar)) return kirim({ ok: false, error: PESAN_PERALIHAN_WEB });
   if (!bolehTulis(saklar, env)) return kirim({ ok: false, error: 'MAR Web rumah ini masih dilayani GAS.' });
-  const h = await jalankanDanSimpan(env, p, url, `run:${fn}`, { jarang: sheetJarang(p, '') }, (G) => {
+  const arg0 = args[0];
+  const woId = (arg0 && typeof arg0 === 'object' && arg0.wo_id) ? String(arg0.wo_id).trim() : '';
+  const h = await jalankanDanSimpan(env, p, url, `run:${fn}`, { jarang: sheetJarang(p, '', `run:${fn}`, woId) }, (G) => {
     const f = G.fungsiWeb[fn];
     if (typeof f !== 'function') throw new Error(`Script function not found: ${fn}`);
     return hasilRun(f.apply(null, args));
@@ -457,9 +460,16 @@ async function tanganiRun(request, env, url, ctx) {
 // Sheet jarang untuk pekerjaan yang menulis (gas.sheet_jarang_tulis): "<sheet>": "<kolom>" memuat baris yang kolomnya
 // sama dengan op_id kiriman ini (ProcessedOps); "<sheet>": { kolom, nilai } memuat baris dengan nilai tetap itu,
 // misalnya nilai yang tidak pernah ada untuk AuditLogs: hanya jumlah barisnya yang dimuat, cukup untuk menambah baris.
-function sheetJarang(p, opId) {
-  return Object.fromEntries(Object.entries(p.gas.sheet_jarang_tulis || {})
+function sheetJarang(p, opId, kunciAksi = '', woId = '') {
+  const hasil = Object.fromEntries(Object.entries(p.gas.sheet_jarang_tulis || {})
     .map(([sheet, k]) => [sheet, typeof k === 'string' ? { kolom: k, nilai: opId } : { kolom: k.kolom, nilai: k.nilai }]));
+  const jw = p.gas.sheet_jarang_wo;
+  if (woId && jw && Array.isArray(jw.aksi) && jw.aksi.includes(kunciAksi) && jw.sheet) {
+    for (const [sheet, kolom] of Object.entries(jw.sheet)) {
+      hasil[sheet] = { kolom, nilai: woId };
+    }
+  }
+  return hasil;
 }
 
 function siapkanGas(cermin, url, pemicu, env) {
