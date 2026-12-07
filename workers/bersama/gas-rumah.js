@@ -523,6 +523,30 @@ function sheetTidakAman(pesan) {
   return [...new Set(pesan.map((m) => String(m).split(/[ .]/)[0]).filter(Boolean))];
 }
 
+async function bacaCerminRpcKhusus(env, namaRpc, { semua = null, tidakDimuat = [] } = {}) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diisi');
+  const p_hanya = Array.isArray(semua) ? semua.filter((n) => !tidakDimuat.includes(n)) : null;
+  let r;
+  try {
+    r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${namaRpc}`, {
+      method: 'POST',
+      headers: {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_hanya, p_arsip_limit: 300 }),
+    });
+  } catch (_) {
+    return null;
+  }
+  if (!r || !r.ok) return null;
+  const j = await r.json();
+  const sheets = { ...(j?.sheets || {}) };
+  for (const t of tidakDimuat) if (!(t in sheets)) sheets[t] = { tidak_dimuat: true };
+  return { meta: j?.meta || {}, semua_sheet: j?.semua_sheet || semua || [], sheets };
+}
+
 // Satu putaran: muat cermin sesuai daftar, siapkan GAS, jalankan kerja. Kembalikan { L, cermin, nilai } atau
 // { belajar: true } bila sheet baru harus dimuat dulu.
 async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu = null, info = null }, kerja) {
@@ -535,7 +559,9 @@ async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu
     ? semua.filter((n) => tanpaMuat.includes(n) || (!perlu.has(n) && !penuh.has(n) && !(n in jarangKini)))
     : tanpaMuat.slice();
   const t0 = Date.now();
-  const cermin = await bacaCermin(env, p.skema, { tidakDimuat, jarang: jarangKini, semua, versiSheet, meta });
+  const rpcKhusus = (p.gas.rpc_baca_per_aksi && p.gas.rpc_baca_per_aksi[kunci]) || null;
+  const cermin = (rpcKhusus && await bacaCerminRpcKhusus(env, rpcKhusus, { semua, tidakDimuat }))
+    || await bacaCermin(env, p.skema, { tidakDimuat, jarang: jarangKini, semua, versiSheet, meta });
   const t1 = Date.now();
   const { L, G } = siapkanGas(cermin, url, pemicu, env);
   let nilai;

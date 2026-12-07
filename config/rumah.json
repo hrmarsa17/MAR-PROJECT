@@ -120,7 +120,7 @@
         "api:pull_monitoring": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "MechanicPoints", "ScoringSnapshots", "Config_BaseSettings"],
         "web:": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "Config_Jobs_Field", "Config_Jobs_Workshop", "MechanicPoints"],
         "web:dashboard": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "Config_Jobs_Field", "Config_Jobs_Workshop", "MechanicPoints"],
-        "web:approvals": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "WorkOrderTeam", "Config_BaseSettings", "Config_Jobs_Field", "Config_Jobs_Workshop"],
+        "web:approvals": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "WorkOrderTeam", "Config_BaseSettings", "Config_Jobs_Field", "Config_Jobs_Workshop", "WoDetailTyreInspeksi", "WoDetailTyreRemoveInstal", "WoDetailTyreRepair"],
         "web:reports": ["WorkOrders", "WorkOrders_Archive"],
         "web:create": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "Config_BaseSettings"],
         "web:mechanic": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_BaseSettings"],
@@ -143,6 +143,10 @@
           "MechanicPoints": "wo_id",
           "WorkOrderTeam": "wo_id"
         }
+      },
+      "rpc_baca_per_aksi": {
+        "api:pull_pending": "kmb_baca_pending_sql",
+        "web:approvals": "kmb_baca_pending_sql"
       }
     }
   },

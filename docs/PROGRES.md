@@ -12,6 +12,10 @@ Formatnya:
 
 ---
 
+### 2026-12-07 · Gabriel (+ Antigravity) · kmb (kmbtra) — Tahap 1 SQL native (`web:approvals` & `pull_pending`)
+- Berubah: tambah RPC SQL native `public.kmb_baca_pending_sql(p_hanya, p_arsip_limit)` di `db/kmb/kmb_pending_sql.sql` (sudah diterapkan ke Supabase Gedung 1) untuk membaca antrean pending KMB TRA tanpa memuat penuh `WorkOrders_Archive` (17.746 → 300 baris terbaru) dan `WorkOrderTeam` (58.330 → hanya baris milik WO aktif + 300 arsip terbaru via indeks `wo_id`). Didaftarkan di `config/rumah.json` (`rpc_baca_per_aksi` untuk `api:pull_pending` dan `web:approvals`) dan `workers/bersama/gas-rumah.js` (`bacaCerminRpcKhusus`). Uji nyata ke Supabase Gedung 1: SQL `440 ms`, `pull_pending` `168 ms`, `web:approvals` `73 ms`, `baca_dilewati: []`; 6/6 file Vitest (18/18 tes) lulus.
+- Belum selesai: Tahap 2 (migrasi SQL native untuk `approve_l1` & `approve_l2`).
+
 ### 2026-12-07 · Gabriel (+ Antigravity) · kmb (kmbtra) — perbaikan timeout L2
 - Berubah: akar masalah timeout L2 (`57014 statement timeout` di `cermin_baca` dan `cermin_tulis` saat `WorkOrders` ~1.200–1.400 baris) ditemukan dan diperbaiki di `workers/kmb/gas/gas-kamar.js`:
   1. `archiveWorkOrder` sebelumnya memanggil `woSheetD.deleteRow(hitRow)` yang menggeser ratusan–ribuan baris di `WorkOrders` (mengirim ~967 baris / 2,36 MB ke `cermin_tulis` → timeout). Diganti **swap-and-pop O(1)** (salin baris terakhir ke `hitRow`, lalu `deleteRow(lastRow)`): `WorkOrders` hanya menulis **1 baris** (`payload 16 KB`, turun 147×).
