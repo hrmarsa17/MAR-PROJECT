@@ -340,6 +340,8 @@ async function tanganiWeb(request, env, url, ctx) {
     skrip: skripGoogleScript(`${url.origin}/web/run`, labelSite, { activeSite: multiSite ? env.RUMAH : '' }),
     labelSite,
   });
+  const gasUrlRumah = String(env.GAS_URL || p.gas_url || '').trim();
+  if (gasUrlRumah) html = html.split(gasUrlRumah).join(`${url.origin}/web`);
   const valid = v.isi && v.isi.indexOf('Masuk dengan Token') === -1;
 
   if (multiSite && valid) {
