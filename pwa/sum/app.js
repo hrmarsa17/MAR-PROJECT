@@ -965,7 +965,10 @@ function queueReopenExpired(woId) {
 function queueReportExpired(woId) {
   var wo = null;
   for (var i = 0; i < S.wos.length; i++) {
-    if (String(S.wos[i].id) === String(woId)) wo = S.wos[i];
+    if (String(S.wos[i].id) === String(woId)) {
+      if (String(S.wos[i].status) === 'pending_mechanic_work') { wo = S.wos[i]; break; }
+      if (!wo) wo = S.wos[i];
+    }
   }
   var op = {
     op_id: uuid(), seq: (_enqSeq++), action: 'report_expired', wo_id: woId, wo_number: wo ? wo.wo_number : woId,
