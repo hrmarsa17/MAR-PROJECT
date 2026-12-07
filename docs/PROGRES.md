@@ -12,6 +12,10 @@ Formatnya:
 
 ---
 
+### 2026-12-07 · Gabriel (+ Antigravity) · kmb (kmbtra)
+- Berubah: approve massal L2 di MAR Web gagal "Koneksi terputus" karena `approve` memuat penuh `Approvals`/`MechanicPoints`/`WorkOrderTeam`/`ScoringSnapshots`/`WorkOrders_Archive` (puluhan ribu baris, timeout Supabase). Tambah `gas.sheet_jarang_wo` di `config/rumah.json` + `sheetJarang(...)` di `workers/bersama/gas-rumah.js` (muat per `wo_id` untuk aksi approve), dan `_queryRowsByCol` (TextFinder) di GAS kmb. `Approval.html` kini menampilkan pesan galat asli, bukan selalu "Koneksi terputus". Deploy `abadiops-kmb` (versi 1ebf8098), push `staging` 02cdda4.
+- Belum selesai: BELUM terbukti dengan approve nyata (simulasi lokal berhenti di AUTH_002, jadi jalur jarang belum teruji ujung ke ujung). Coba approve 1 WO `WO-20261128-318-*` lalu cek `X-Abadi-Muat` dan waktunya. `gas-kamar.js` hasil bundel (gitignored) tidak ikut commit; pastikan `tools/kembar/bundel-gas.mjs` memuat perubahan itu.
+
 ### 2026-12-04 · Aurakha (+ Copilot) · bersama / sum
 - Berubah:
   - Approval Web SUM membuka tab dengan filter **Masuk hari ini** menurut zona waktu WITA. Pending yang lebih lama tetap dapat dibuka melalui **Semua dimuat**; penyaringan ini di browser dan tidak mengurangi jumlah data yang diminta dari server.
