@@ -741,28 +741,186 @@
       font-weight: 600;
     }
 
-    /* Approval cards: clearer scan order and larger touch targets on phones. */
-    .compact-card-header {
+    /* Approval cards: 2-column split (info left, 4 vertical action buttons right) + Detail Popup Modal */
+    .compact-card-split {
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+      padding: 12px;
+      cursor: pointer;
+      user-select: none;
+      background: var(--card);
+      transition: background 0.15s ease;
+    }
+    .compact-card-split:hover {
+      background: rgba(94, 94, 94, 0.025);
+    }
+    .compact-card-info {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .c-row-head {
+      display: flex;
       align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
     }
-    .compact-header-left {
-      flex: 1 1 260px;
+    .c-row-head-text {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
-    .compact-detail-pane {
-      background: #F8FAFC;
-      line-height: 1.55;
+    .c-wo-top-line {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+    }
+    .c-info-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .c-info-line,
+    .c-dur-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 6px;
+      min-width: 0;
+    }
+    .c-sub-inline {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .c-team-rep {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .compact-card-actions-col {
+      flex: 0 0 100px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      justify-content: flex-start;
+      align-items: stretch;
+    }
+    .compact-card-actions-col button {
+      width: 100%;
+      min-height: 36px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      line-height: 1.2;
+      white-space: nowrap;
     }
     .c-cell-k,
     .spec-k {
       color: #4B5563;
     }
-    .c-team-summary {
-      white-space: normal;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+
+    /* Pop-up Modal Detail WO */
+    .wo-detail-sheet {
+      max-width: 620px !important;
+      width: 96% !important;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      padding: 0 !important;
       overflow: hidden;
+      border-radius: 16px;
     }
+    .wo-detail-modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      background: #F8FAFC;
+    }
+    .wo-detail-modal-title-wrap {
+      min-width: 0;
+    }
+    .wo-detail-close-btn {
+      flex: 0 0 34px;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .wo-detail-close-btn:hover {
+      background: var(--bg-secondary);
+    }
+    .wo-detail-modal-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 16px;
+      background: #F8FAFC;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .wo-detail-modal-footer {
+      display: flex;
+      gap: 10px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--card);
+    }
+    .btn-detail-foot {
+      flex: 1;
+      min-height: 42px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      transition: background 0.15s;
+    }
+    .btn-detail-foot.edit {
+      background: #EFF6FF;
+      border-color: #BFDBFE;
+      color: #1D4ED8;
+    }
+    .btn-detail-foot.return {
+      background: #FFFBEB;
+      border-color: #FDE68A;
+      color: #B45309;
+    }
+    .btn-detail-foot:hover {
+      filter: brightness(0.97);
+    }
+
     @media (max-width: 440px) {
       .top {
         gap: 6px;
@@ -778,37 +936,17 @@
       .wrap {
         padding: 12px;
       }
-      .compact-card-header {
-        padding: 10px;
-      }
-      .compact-header-left {
-        flex-basis: 100%;
-      }
-      .compact-header-actions {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px;
-        width: 100%;
-        margin-left: 0;
-      }
-      .compact-header-actions button {
-        width: 100%;
-        min-width: 0;
-        min-height: 40px;
-        padding: 7px 6px;
-        line-height: 1.25;
-        white-space: normal;
-      }
-      .compact-card-body {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+      .compact-card-split {
         gap: 8px;
         padding: 10px;
       }
-      .compact-card-body .c-col {
-        padding: 8px;
-        border: 1px solid #E5E7EB;
-        border-radius: 8px;
-        background: #F8FAFC;
+      .compact-card-actions-col {
+        flex: 0 0 90px;
+      }
+      .compact-card-actions-col button {
+        min-height: 36px;
+        padding: 6px 6px;
+        font-size: 11.5px;
       }
       .detail-grid-specs {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -820,8 +958,9 @@
       }
     }
     @media (max-width: 340px) {
-      .compact-header-actions,
-      .compact-card-body,
+      .compact-card-actions-col {
+        flex: 0 0 82px;
+      }
       .detail-grid-specs {
         grid-template-columns: 1fr;
       }
@@ -1335,6 +1474,24 @@
         <button type="button" class="big" id="btnBulkDoneClose" onclick="finishBulkApproval()" style="margin:0;display:none;background:#10b981">
           ✓ Selesai &amp; Refresh Data
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Detail Lengkap WO Approval -->
+  <div class="modal" id="woDetailModal" onclick="if(event.target===this) closeModal('woDetailModal')">
+    <div class="sheet wo-detail-sheet">
+      <div class="wo-detail-modal-head">
+        <div class="wo-detail-modal-title-wrap">
+          <h2 id="woDetailModalTitle" style="margin:0;font-size:16px">Detail WO</h2>
+          <div id="woDetailModalSub" style="font-size:11.5px;color:var(--text-secondary);margin-top:2px"></div>
+        </div>
+        <button type="button" class="wo-detail-close-btn" aria-label="Tutup" onclick="closeModal('woDetailModal')">✕</button>
+      </div>
+      <div id="woDetailModalBody" class="wo-detail-modal-body"></div>
+      <div class="wo-detail-modal-footer">
+        <button type="button" class="btn-detail-foot edit" id="woDetailBtnEdit">✏️ Edit</button>
+        <button type="button" class="btn-detail-foot return" id="woDetailBtnReturn">↩ Kembalikan</button>
       </div>
     </div>
   </div>
