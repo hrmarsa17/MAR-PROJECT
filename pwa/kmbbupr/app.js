@@ -3446,7 +3446,6 @@ function tahapSaya() {
 }
 
 /* ── BULK APPROVAL (L1/L2) & COMPACT VIEW ── */
-var MAX_BULK_SELECT = 50;
 var selectedWoMap = {};
 var expandedWoMap = {};
 var bulkRunning = false;
@@ -3456,11 +3455,6 @@ function onWoSelectChange(woId, isChecked) {
   var sid = String(woId);
   var prevCount = Object.keys(selectedWoMap).length;
   if (isChecked) {
-    if (prevCount >= MAX_BULK_SELECT && !selectedWoMap[sid]) {
-      _syncCardSelectionUI(sid, false);
-      toast('Batas Maksimum 50 WO: Maksimal 50 Work Order yang dapat dipilih sekaligus untuk menjaga kestabilan sistem.');
-      return;
-    }
     var found = null;
     for (var i = 0; i < (S.pending || []).length; i++) {
       if (String(S.pending[i].id) === sid) { found = S.pending[i]; break; }
@@ -3509,38 +3503,18 @@ function toggleSelectAllPending() {
   var daftar = milikSaya.filter(function(wo){ return !opMenunggu[String(wo.id)]; });
   if (!daftar.length) return;
 
-  var curSel = 0;
-  daftar.forEach(function(w){ if (selectedWoMap[String(w.id)]) curSel++; });
-
-  if (daftar.length > MAX_BULK_SELECT) {
-    if (curSel >= MAX_BULK_SELECT) {
-      selectedWoMap = {};
-      toast('Semua pilihan WO dibatalkan');
-    } else {
-      selectedWoMap = {};
-      for (var i = 0; i < MAX_BULK_SELECT; i++) {
-        var w = daftar[i];
-        selectedWoMap[String(w.id)] = Object.assign({}, w, {
-          safety_incident: (w.safety_incident === true || String(w.safety_incident).toLowerCase() === 'true'),
-          mtbf_redo_status: (w.mtbf_redo_status === 'redo') ? 'redo' : 'first_time'
-        });
-      }
-      toast('Batas kuota 50 WO telah tercapai (50 WO pertama dipilih)');
-    }
+  var allChecked = daftar.every(function(w){ return !!selectedWoMap[String(w.id)]; });
+  if (allChecked) {
+    selectedWoMap = {};
+    toast('Semua pilihan WO dibatalkan');
   } else {
-    var allChecked = daftar.every(function(w){ return !!selectedWoMap[String(w.id)]; });
-    if (allChecked) {
-      selectedWoMap = {};
-      toast('Semua pilihan WO dibatalkan');
-    } else {
-      daftar.forEach(function(w){
-        selectedWoMap[String(w.id)] = Object.assign({}, w, {
-          safety_incident: (w.safety_incident === true || String(w.safety_incident).toLowerCase() === 'true'),
-          mtbf_redo_status: (w.mtbf_redo_status === 'redo') ? 'redo' : 'first_time'
-        });
+    daftar.forEach(function(w){
+      selectedWoMap[String(w.id)] = Object.assign({}, w, {
+        safety_incident: (w.safety_incident === true || String(w.safety_incident).toLowerCase() === 'true'),
+        mtbf_redo_status: (w.mtbf_redo_status === 'redo') ? 'redo' : 'first_time'
       });
-      toast(daftar.length + ' WO berhasil dipilih');
-    }
+    });
+    toast(daftar.length + ' WO berhasil dipilih');
   }
   renderAll();
 }
@@ -3558,7 +3532,7 @@ function updateBulkBarUI() {
   var bar = document.getElementById('bulkFloatingBar');
   var badge = document.getElementById('bulkSelectedBadge');
   var countText = document.getElementById('bulkApproveCountText');
-  if (badge) badge.textContent = '[ ' + count + ' / ' + MAX_BULK_SELECT + ' ] WO Dipilih';
+  if (badge) badge.textContent = '[ ' + count + ' ] WO Dipilih';
   if (countText) countText.textContent = count;
   if (bar) {
     if (count > 0 && S.tab === 'approval' && (S.appSub === 'pending' || !S.appSub)) {
@@ -3580,15 +3554,9 @@ function updateBulkBarUI() {
     });
     var milikSaya = _tahap ? S.pending.filter(function(wo){ return String(wo.status) === _tahap; }) : S.pending;
     var daftar = milikSaya.filter(function(wo){ return !opMenunggu[String(wo.id)]; });
-    if (daftar.length > MAX_BULK_SELECT) {
-      var is50Selected = count >= MAX_BULK_SELECT;
-      btnSelAll.textContent = is50Selected ? '✖️ Batal Pilih (50 WO)' : '☑️ Pilih 50 WO Pertama';
-      btnSelAll.className = 'mini ' + (is50Selected ? '' : 'gray');
-    } else {
-      var allChecked = daftar.length > 0 && count >= daftar.length && daftar.every(function(w){ return !!selectedWoMap[String(w.id)]; });
-      btnSelAll.textContent = allChecked ? '✖️ Batalkan Semua' : '☑️ Pilih Semua di Halaman Ini';
-      btnSelAll.className = 'mini ' + (allChecked ? '' : 'gray');
-    }
+    var allChecked = daftar.length > 0 && count >= daftar.length && daftar.every(function(w){ return !!selectedWoMap[String(w.id)]; });
+    btnSelAll.textContent = allChecked ? '✖️ Batalkan Semua' : '☑️ Pilih Semua di Halaman Ini';
+    btnSelAll.className = 'mini ' + (allChecked ? '' : 'gray');
   }
 }
 
@@ -4029,8 +3997,7 @@ function renderPendingList(){
 
   var selCount = 0;
   daftar.forEach(function(w){ if (selectedWoMap[String(w.id)]) selCount++; });
-  var is50Limit = daftar.length > MAX_BULK_SELECT;
-  var allSelected = is50Limit ? (selCount >= MAX_BULK_SELECT) : (daftar.length > 0 && selCount === daftar.length);
+  var allSelected = (daftar.length > 0 && selCount === daftar.length);
 
   var anyExpanded = false;
   daftar.forEach(function(w){ if (expandedWoMap[String(w.id)]) anyExpanded = true; });
@@ -4039,12 +4006,10 @@ function renderPendingList(){
     '<div>' +
       '<div class="sub" style="margin:0;font-weight:700;color:var(--text);font-size:13px">' + daftar.length + ' WO Menunggu Approval' +
         (tertahan ? ' · <span style="color:#B45309">' + tertahan + ' antre kirim</span>' : '') + '</div>' +
-      (is50Limit ? '<div style="font-size:11px;color:#d97706;margin-top:2px">Maksimal ' + MAX_BULK_SELECT + ' WO per sesi bulk approval</div>' : '') +
     '</div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
       '<button type="button" class="mini ' + (allSelected ? '' : 'gray') + '" id="btnSelectAllWo" onclick="toggleSelectAllPending()">' +
-        (is50Limit ? (allSelected ? '✖️ Batal Pilih (50 WO)' : '☑️ Pilih 50 WO Pertama')
-                   : (allSelected ? '✖️ Batalkan Semua' : '☑️ Pilih Semua di Halaman Ini')) +
+        (allSelected ? '✖️ Batalkan Semua' : '☑️ Pilih Semua di Halaman Ini') +
       '</button>' +
     '</div>' +
   '</div>';
