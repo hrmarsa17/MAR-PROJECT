@@ -146,7 +146,9 @@
       },
       "rpc_baca_per_aksi": {
         "api:pull_pending": "kmb_baca_pending_sql",
-        "web:approvals": "kmb_baca_pending_sql"
+        "web:approvals": "kmb_baca_pending_sql",
+        "web:": "kmb_baca_dashboard_sql",
+        "web:dashboard": "kmb_baca_dashboard_sql"
       }
     }
   },

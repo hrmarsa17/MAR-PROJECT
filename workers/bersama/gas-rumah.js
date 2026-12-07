@@ -537,7 +537,7 @@ async function bacaCerminRpcKhusus(env, namaRpc, { semua = null, tidakDimuat = [
         Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ p_hanya, p_arsip_limit: 300 }),
+      body: JSON.stringify({ p_hanya }),
     });
   } catch (_) {
     return null;
@@ -562,7 +562,8 @@ async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu
     : tanpaMuat.slice();
   const t0 = Date.now();
   const rpcKhusus = (p.gas.rpc_baca_per_aksi && p.gas.rpc_baca_per_aksi[kunci]) || null;
-  const cermin = (rpcKhusus && await bacaCerminRpcKhusus(env, rpcKhusus, { semua, tidakDimuat }))
+  const tidakDimuatRpc = [...new Set([...tidakDimuat, ...(p.gas.sheet_tidak_dimuat || [])])];
+  const cermin = (rpcKhusus && await bacaCerminRpcKhusus(env, rpcKhusus, { semua, tidakDimuat: tidakDimuatRpc }))
     || await bacaCermin(env, p.skema, { tidakDimuat, jarang: jarangKini, semua, versiSheet, meta });
   const t1 = Date.now();
   const { L, G } = siapkanGas(cermin, url, pemicu, env);
