@@ -126,7 +126,11 @@
         "web:mechanic": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_BaseSettings"],
         "web:teknis": ["WorkOrders", "WorkOrders_Archive"],
         "web:hm": ["WorkOrders", "WorkOrders_Archive", "Config_Units"],
-        "web:km": ["WorkOrders", "WorkOrders_Archive", "Config_Units"]
+        "web:km": ["WorkOrders", "WorkOrders_Archive", "Config_Units"],
+        "run:handleSupervisorApprove": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals"],
+        "run:handleSuperintendentApprove": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "Config_Jobs_Field", "Config_Jobs_Workshop", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs"],
+        "tulis:approve_l1": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals"],
+        "tulis:approve_l2": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "Config_Jobs_Field", "Config_Jobs_Workshop", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs"]
       },
       "sheet_tidak_dimuat": ["ProcessedOps", "AuditLogs"],
       "sheet_jarang_tulis": { "ProcessedOps": "op_id", "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } },
