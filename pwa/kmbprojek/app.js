@@ -4013,10 +4013,12 @@ function renderPendingList(){
           '</div>' +
         '</div>' +
 
-        // Sisi Kanan: 4 Tombol Aksi Vertikal (Detail, Approve, Tolak, Batal)
+        // Sisi Kanan: 6 Tombol Aksi Vertikal (Detail, Approve, Edit, Kembalikan, Tolak, Batal)
         '<div class="compact-card-actions-col">' +
           '<button type="button" class="btn-detail-toggle" onclick="event.stopPropagation(); openWoDetailModal(\'' + esc(wid) + '\')">👁️ Detail</button>' +
           '<button type="button" class="btn-act-approve" onclick="event.stopPropagation(); openApproveForm(\'' + esc(wid) + '\')">✓ Approve</button>' +
+          '<button type="button" class="btn-act-icon" title="Edit Override" onclick="event.stopPropagation(); quickEditWo(\'' + esc(wid) + '\')">✏️ Edit</button>' +
+          '<button type="button" class="btn-act-icon" title="Kembalikan (Minta Revisi)" onclick="event.stopPropagation(); quickReturnWo(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">↩ Kembalikan</button>' +
           '<button type="button" class="btn-act-icon danger" title="Tolak WO" onclick="event.stopPropagation(); quickRejectWo(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">✗ Tolak</button>' +
           '<button type="button" class="btn-act-icon danger" title="Batalkan WO" onclick="event.stopPropagation(); openCancelForm(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">🚫 Batal</button>' +
         '</div>' +
