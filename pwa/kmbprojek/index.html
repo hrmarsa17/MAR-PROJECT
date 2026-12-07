@@ -737,11 +737,14 @@
   </style>
   <style>
     /* Approval cards: 2-column split (info left, 4 vertical action buttons right) + Detail Popup Modal */
+    .compact-wo-item {
+      margin-bottom: 14px;
+    }
     .compact-card-split {
       display: flex;
       align-items: stretch;
       gap: 12px;
-      padding: 12px;
+      padding: 16px 14px;
       cursor: pointer;
       user-select: none;
       background: var(--card);
@@ -755,7 +758,7 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
     .c-row-head {
       display: flex;
@@ -795,6 +798,8 @@
       color: var(--text-secondary);
     }
     .c-team-rep {
+      margin-top: 5px;
+      padding-bottom: 2px;
       font-size: 12px;
       color: var(--text-secondary);
       font-weight: 500;
@@ -806,9 +811,10 @@
       flex: 0 0 100px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      justify-content: flex-start;
+      gap: 8px;
+      justify-content: space-between;
       align-items: stretch;
+      padding: 2px 0;
     }
     .compact-card-actions-col button {
       width: 100%;
@@ -918,11 +924,12 @@
 
     @media (max-width: 440px) {
       .compact-card-split {
-        gap: 8px;
-        padding: 10px;
+        gap: 10px;
+        padding: 14px 12px;
       }
       .compact-card-actions-col {
         flex: 0 0 90px;
+        gap: 8px;
       }
       .compact-card-actions-col button {
         min-height: 36px;
