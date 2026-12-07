@@ -12,6 +12,14 @@ Formatnya:
 
 ---
 
+### 2026-12-07 · Gabriel (+ Antigravity) · kmb (kmbtra) — perbaikan timeout L2
+- Berubah: akar masalah timeout L2 (`57014 statement timeout` di `cermin_baca` dan `cermin_tulis` saat `WorkOrders` ~1.200–1.400 baris) ditemukan dan diperbaiki di `workers/kmb/gas/gas-kamar.js`:
+  1. `archiveWorkOrder` sebelumnya memanggil `woSheetD.deleteRow(hitRow)` yang menggeser ratusan–ribuan baris di `WorkOrders` (mengirim ~967 baris / 2,36 MB ke `cermin_tulis` → timeout). Diganti **swap-and-pop O(1)** (salin baris terakhir ke `hitRow`, lalu `deleteRow(lastRow)`): `WorkOrders` hanya menulis **1 baris** (`payload 16 KB`, turun 147×).
+  2. `pingTeamOfWo` sebelumnya masih memakai `queryRows(SHEETS.WORK_ORDER_TEAM, …)` sehingga memicu `tidak_aman` dan memuat ulang penuh 58.330 baris `WorkOrderTeam`. Diganti `_queryRowsByCol(SHEETS.WORK_ORDER_TEAM, 'wo_id', woId)`.
+  3. `getPendingApprovals` sementara diurutkan terbaru lebih dulu (`submitted_at || created_at` descending).
+  4. Terverifikasi simulasi lokal pada WO baris 265/1231: `cermin_baca 413 ms`, `gas 165 ms`, `tidak_aman: []`, `baca_dilewati: []`, `WorkOrders.tulis: 1`, `payload: 16 KB`.
+- Belum selesai: perubahan di `workers/kmb/gas/gas-kamar.js` (gitignored) perlu dimasukkan ke sumber GAS / `tools/kembar/bundel-gas.mjs` bila suatu saat membundel ulang.
+
 ### 2026-12-07 · Gabriel (+ Antigravity) · kmb (kmbtra)
 - Berubah: approve massal L2 di MAR Web gagal "Koneksi terputus" karena `approve` memuat penuh `Approvals`/`MechanicPoints`/`WorkOrderTeam`/`ScoringSnapshots`/`WorkOrders_Archive` (puluhan ribu baris, timeout Supabase). Tambah `gas.sheet_jarang_wo` di `config/rumah.json` + `sheetJarang(...)` di `workers/bersama/gas-rumah.js` (muat per `wo_id` untuk aksi approve), dan `_queryRowsByCol` (TextFinder) di GAS kmb. `Approval.html` kini menampilkan pesan galat asli, bukan selalu "Koneksi terputus". Deploy `abadiops-kmb` (versi 1ebf8098), push `staging` 02cdda4.
 - Belum selesai: BELUM terbukti dengan approve nyata (simulasi lokal berhenti di AUTH_002, jadi jalur jarang belum teruji ujung ke ujung). Coba approve 1 WO `WO-20261128-318-*` lalu cek `X-Abadi-Muat` dan waktunya. `gas-kamar.js` hasil bundel (gitignored) tidak ikut commit; pastikan `tools/kembar/bundel-gas.mjs` memuat perubahan itu.
