@@ -756,6 +756,227 @@
       color: #92400E;
       font-weight: 600;
     }
+
+    /* Approval cards: 2-column split (info left, 6 vertical action buttons right) + Detail Popup Modal */
+    .compact-wo-item {
+      margin-bottom: 14px;
+    }
+    .compact-card-split {
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+      padding: 16px 14px;
+      cursor: pointer;
+      user-select: none;
+      background: var(--card);
+      transition: background 0.15s ease;
+    }
+    .compact-card-split:hover {
+      background: rgba(79, 99, 63, 0.03);
+    }
+    .compact-card-info {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .c-row-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+    }
+    .c-row-head-text {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .c-wo-top-line {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+    }
+    .c-info-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .c-info-line,
+    .c-dur-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      min-width: 0;
+    }
+    .c-sub-inline {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .c-team-rep {
+      margin-top: 6px;
+      padding-bottom: 2px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .compact-card-actions-col {
+      flex: 0 0 112px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      justify-content: space-between;
+      align-items: stretch;
+      padding: 2px 0;
+    }
+    .compact-card-actions-col button {
+      width: 100%;
+      min-height: 36px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .c-cell-k,
+    .spec-k {
+      color: #4B5563;
+    }
+
+    /* Pop-up Modal Detail WO */
+    .wo-detail-sheet {
+      max-width: 620px !important;
+      width: 96% !important;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      padding: 0 !important;
+      overflow: hidden;
+      border-radius: 16px;
+    }
+    .wo-detail-modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      background: #F8FAFC;
+    }
+    .wo-detail-modal-title-wrap {
+      min-width: 0;
+    }
+    .wo-detail-close-btn {
+      flex: 0 0 34px;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .wo-detail-close-btn:hover {
+      background: var(--bg-secondary);
+    }
+    .wo-detail-modal-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 16px;
+      background: #F8FAFC;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .wo-detail-modal-footer {
+      display: flex;
+      gap: 10px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--card);
+    }
+    .btn-detail-foot {
+      flex: 1;
+      min-height: 42px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      transition: background 0.15s;
+    }
+    .btn-detail-foot.edit {
+      background: var(--primary-soft);
+      border-color: var(--primary-container);
+      color: var(--primary);
+    }
+    .btn-detail-foot.return {
+      background: #FFFBEB;
+      border-color: #FDE68A;
+      color: #B45309;
+    }
+    .btn-detail-foot:hover {
+      filter: brightness(0.97);
+    }
+
+    @media (max-width: 440px) {
+      .compact-card-split {
+        gap: 10px;
+        padding: 14px 12px;
+      }
+      .compact-card-actions-col {
+        flex: 0 0 104px;
+        gap: 6px;
+      }
+      .compact-card-actions-col button {
+        min-height: 35px;
+        padding: 6px 5px;
+        font-size: 11.5px;
+      }
+      .detail-grid-specs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 10px;
+      }
+      .spec-v {
+        overflow-wrap: anywhere;
+      }
+    }
+    @media (max-width: 340px) {
+      .compact-card-actions-col {
+        flex: 0 0 96px;
+      }
+      .compact-card-actions-col button {
+        font-size: 11px;
+      }
+      .detail-grid-specs {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1260,6 +1481,24 @@
         <button type="button" class="big" id="btnBulkDoneClose" onclick="finishBulkApproval()" style="margin:0;display:none;background:#10b981">
           ✓ Selesai &amp; Refresh Data
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Detail Lengkap WO Approval -->
+  <div class="modal" id="woDetailModal" onclick="if(event.target===this) closeModal('woDetailModal')">
+    <div class="sheet wo-detail-sheet">
+      <div class="wo-detail-modal-head">
+        <div class="wo-detail-modal-title-wrap">
+          <h2 id="woDetailModalTitle" style="margin:0;font-size:16px">Detail WO</h2>
+          <div id="woDetailModalSub" style="font-size:11.5px;color:var(--text-secondary);margin-top:2px"></div>
+        </div>
+        <button type="button" class="wo-detail-close-btn" aria-label="Tutup" onclick="closeModal('woDetailModal')">✕</button>
+      </div>
+      <div id="woDetailModalBody" class="wo-detail-modal-body"></div>
+      <div class="wo-detail-modal-footer">
+        <button type="button" class="btn-detail-foot edit" id="woDetailBtnEdit">✏️ Edit</button>
+        <button type="button" class="btn-detail-foot return" id="woDetailBtnReturn">↩ Kembalikan</button>
       </div>
     </div>
   </div>

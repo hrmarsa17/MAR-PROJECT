@@ -3706,59 +3706,48 @@ function updateBulkBarUI() {
   }
 }
 
-/* ── DETAIL EXPAND & QUICK ACTIONS ── */
-function toggleWoDetail(woId) {
+/* ── DETAIL POPUP MODAL & QUICK ACTIONS ── */
+function openWoDetailModal(woId) {
   var sid = String(woId);
-  var detailEl = document.getElementById('wo_detail_' + sid);
-  var btnEl = document.getElementById('btn_detail_toggle_' + sid);
-  if (!detailEl) return;
-  var isExpanded = detailEl.style.display !== 'none';
-  if (isExpanded) {
-    detailEl.style.display = 'none';
-    delete expandedWoMap[sid];
-    if (btnEl) btnEl.innerHTML = '👁️ Lihat Detail';
-  } else {
-    detailEl.style.display = 'block';
-    expandedWoMap[sid] = true;
-    if (btnEl) btnEl.innerHTML = '🔼 Tutup Detail';
+  var wo = null;
+  for (var i = 0; i < (S.pending || []).length; i++) {
+    if (String(S.pending[i].id) === sid) { wo = S.pending[i]; break; }
   }
-  updateToggleAllBtnUI();
+  if (!wo) return;
+  var isL2 = (wo.status === 'pending_superintendent');
+  var titleEl = document.getElementById('woDetailModalTitle');
+  var subEl = document.getElementById('woDetailModalSub');
+  var bodyEl = document.getElementById('woDetailModalBody');
+  var btnEdit = document.getElementById('woDetailBtnEdit');
+  var btnReturn = document.getElementById('woDetailBtnReturn');
+  if (titleEl) titleEl.textContent = wo.wo_number || sid;
+  if (subEl) subEl.textContent = (wo.created_at_str || '-') + ' · ' + (isL2 ? 'Level 2' : 'Level 1');
+  if (bodyEl) bodyEl.innerHTML = renderWoDetailContent(wo, isL2, sid);
+  if (btnEdit) {
+    btnEdit.onclick = function() {
+      closeModal('woDetailModal');
+      quickEditWo(sid);
+    };
+  }
+  if (btnReturn) {
+    btnReturn.onclick = function() {
+      closeModal('woDetailModal');
+      quickReturnWo(sid, wo.wo_number);
+    };
+  }
+  showModal('woDetailModal');
+}
+
+function toggleWoDetail(woId) {
+  openWoDetailModal(woId);
 }
 
 function toggleAllWoDetails() {
-  var btn = document.getElementById('btnToggleAllDetails');
-  var allPanes = document.querySelectorAll('.compact-detail-pane');
-  if (!allPanes.length) return;
-  var anyClosed = false;
-  allPanes.forEach(function(pane) {
-    if (pane.style.display === 'none') anyClosed = true;
-  });
-  allPanes.forEach(function(pane) {
-    var id = pane.getAttribute('data-wo-id');
-    var btnToggle = document.getElementById('btn_detail_toggle_' + id);
-    if (anyClosed) {
-      pane.style.display = 'block';
-      expandedWoMap[id] = true;
-      if (btnToggle) btnToggle.innerHTML = '🔼 Tutup Detail';
-    } else {
-      pane.style.display = 'none';
-      delete expandedWoMap[id];
-      if (btnToggle) btnToggle.innerHTML = '👁️ Lihat Detail';
-    }
-  });
-  if (btn) btn.innerHTML = anyClosed ? '📁 Tutup Semua Detail' : '📂 Buka Semua Detail';
+  // Detail sekarang berbentuk pop-up modal per WO.
 }
 
 function updateToggleAllBtnUI() {
-  var btn = document.getElementById('btnToggleAllDetails');
-  if (!btn) return;
-  var allPanes = document.querySelectorAll('.compact-detail-pane');
-  if (!allPanes.length) return;
-  var allOpen = true;
-  allPanes.forEach(function(p) {
-    if (p.style.display === 'none') allOpen = false;
-  });
-  btn.innerHTML = allOpen ? '📁 Tutup Semua Detail' : '📂 Buka Semua Detail';
+  // Tidak dipakai lagi sejak detail dipindah ke pop-up modal.
 }
 
 function quickEditWo(woId) {
@@ -4151,9 +4140,6 @@ function renderPendingList(){
         (is50Limit ? (allSelected ? '✖️ Batal Pilih (50 WO)' : '☑️ Pilih 50 WO Pertama')
                    : (allSelected ? '✖️ Batalkan Semua' : '☑️ Pilih Semua di Halaman Ini')) +
       '</button>' +
-      '<button type="button" class="mini gray" id="btnToggleAllDetails" onclick="toggleAllWoDetails()">' +
-        (anyExpanded ? '📁 Tutup Semua Detail' : '📂 Buka Semua Detail') +
-      '</button>' +
     '</div>' +
   '</div>';
 
@@ -4200,69 +4186,86 @@ function renderPendingList(){
       var tlLbl = _kapital(atl.label || atl.status || 'On Time');
       tlBadge = '<span class="badge" style="background:' + tlBg + ';font-size:10px;padding:2px 6px">' + esc(tlLbl) + '</span>';
     }
-    var teamSummary = (wo.team_names && wo.team_names.length)
-      ? wo.team_names.map(function(n){ return esc(n); }).join(', ')
+    var teamNamesArr = (wo.team_names && wo.team_names.length)
+      ? wo.team_names.filter(Boolean)
+      : (Array.isArray(wo.team)
+          ? wo.team.map(function(m){ return typeof m === 'string' ? m : (m.mechanic_name || m.name || ''); }).filter(Boolean)
+          : []);
+    var teamSummary = teamNamesArr.length
+      ? teamNamesArr.map(function(n){ return esc(n); }).join(', ')
       : (teamStr(wo.team) || '-');
-
-    var btnDetailText = isExpanded ? '🔼 Tutup Detail' : '👁️ Lihat Detail';
+    var teamRepText = '-';
+    if (teamNamesArr.length === 1) {
+      teamRepText = esc(teamNamesArr[0]);
+    } else if (teamNamesArr.length > 1) {
+      teamRepText = esc(teamNamesArr[0]) + ' +' + (teamNamesArr.length - 1) + ' org';
+    } else if (teamSummary && teamSummary !== '-') {
+      teamRepText = teamSummary;
+    }
 
     html += '<div class="compact-wo-item' + (isSelected ? ' selected-wo-card' : '') + '" id="wo_card_' + esc(wid) + '" onclick="onCardClick(event, \'' + esc(wid) + '\')">' +
-      '<div class="compact-card-header">' +
-        '<div class="compact-header-left">' +
-          '<label class="wo-chk-wrap" onclick="event.stopPropagation()" title="Pilih untuk Bulk Approve">' +
-            '<input type="checkbox" class="wo-select-chk" data-wo-id="' + esc(wid) + '" ' + (isSelected ? 'checked' : '') + ' onchange="onWoSelectChange(\'' + esc(wid) + '\', this.checked)">' +
-          '</label>' +
-          '<div>' +
-            '<span class="c-wo-num">' + esc(wo.wo_number || wid) + '</span>' +
-            '<span class="c-wo-time" style="margin-left:6px">' + esc(wo.created_at_str || '-') + '</span>' +
+      '<div class="compact-card-split">' +
+        // Sisi Kiri: Info Ringkas (ID WO, Unit, Pekerjaan, Durasi & Tim)
+        '<div class="compact-card-info">' +
+          '<div class="c-row-head">' +
+            '<label class="wo-chk-wrap" onclick="event.stopPropagation()" title="Pilih untuk Bulk Approve">' +
+              '<input type="checkbox" class="wo-select-chk" data-wo-id="' + esc(wid) + '" ' + (isSelected ? 'checked' : '') + ' onchange="onWoSelectChange(\'' + esc(wid) + '\', this.checked)">' +
+            '</label>' +
+            '<div class="c-row-head-text">' +
+              '<div class="c-wo-top-line">' +
+                '<span class="c-wo-num">' + esc(wo.wo_number || wid) + '</span>' +
+                '<span class="c-wo-time">' + esc(wo.created_at_str || '-') + '</span>' +
+              '</div>' +
+              '<div class="c-badges-wrap">' +
+                levelBadge +
+                warningBadges.join('') +
+              '</div>' +
+            '</div>' +
           '</div>' +
-          '<div class="c-badges-wrap" style="margin-left:4px">' +
-            levelBadge +
-            warningBadges.join('') +
+
+          '<div class="c-info-row">' +
+            '<div class="c-cell-k">🚜 UNIT &amp; LOKASI</div>' +
+            '<div class="c-info-line">' +
+              '<span class="c-unit-title">' + esc(wo.unit_name || wo.unit_id || '-') + '</span>' +
+              (wo.unit_name && wo.unit_id ? '<span class="c-sub-inline">(' + esc(wo.unit_id) + ')</span>' : '') +
+              locBadge +
+            '</div>' +
+          '</div>' +
+
+          '<div class="c-info-row">' +
+            '<div class="c-cell-k">📁 PEKERJAAN</div>' +
+            '<div class="c-job-name" title="' + compName + '">' + compName + '</div>' +
+            '<div class="c-sub-info">Part: ' + partNum + ' · ' + secName + '</div>' +
+          '</div>' +
+
+          '<div class="c-info-row">' +
+            '<div class="c-cell-k">⏱️ DURASI &amp; TIM</div>' +
+            '<div class="c-dur-line">' +
+              '<span class="c-duration-text">' + durText + '</span>' +
+              tlBadge +
+            '</div>' +
+            '<div class="c-team-rep" title="' + teamSummary + '">👥 ' + teamRepText + '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="compact-header-actions">' +
-          '<button type="button" class="btn-detail-toggle" id="btn_detail_toggle_' + esc(wid) + '" onclick="event.stopPropagation(); toggleWoDetail(\'' + esc(wid) + '\')">' + btnDetailText + '</button>' +
+
+        // Sisi Kanan: 6 Tombol Aksi Vertikal (Detail, Approve, Edit, Kembalikan, Tolak, Batal)
+        '<div class="compact-card-actions-col">' +
+          '<button type="button" class="btn-detail-toggle" onclick="event.stopPropagation(); openWoDetailModal(\'' + esc(wid) + '\')">👁️ Detail</button>' +
           '<button type="button" class="btn-act-approve" onclick="event.stopPropagation(); openApproveForm(\'' + esc(wid) + '\')">✓ Approve</button>' +
           '<button type="button" class="btn-act-icon" title="Edit Override" onclick="event.stopPropagation(); quickEditWo(\'' + esc(wid) + '\')">✏️ Edit</button>' +
           '<button type="button" class="btn-act-icon" title="Kembalikan (Minta Revisi)" onclick="event.stopPropagation(); quickReturnWo(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">↩ Kembalikan</button>' +
-          '<button type="button" class="btn-act-icon danger" title="Batalkan WO" onclick="event.stopPropagation(); openCancelForm(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">🚫 Batal</button>' +
           '<button type="button" class="btn-act-icon danger" title="Tolak WO" onclick="event.stopPropagation(); quickRejectWo(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">✗ Tolak</button>' +
+          '<button type="button" class="btn-act-icon danger" title="Batalkan WO" onclick="event.stopPropagation(); openCancelForm(\'' + esc(wid) + '\', \'' + esc(wo.wo_number) + '\')">🚫 Batal</button>' +
         '</div>' +
       '</div>' +
-      '<div class="compact-card-body">' +
-        '<div class="c-col">' +
-          '<div class="c-cell-k">🚜 UNIT &amp; LOKASI</div>' +
-          '<div class="c-unit-title">' + esc(wo.unit_name || wo.unit_id || '-') + '</div>' +
-          (wo.unit_name && wo.unit_id ? '<div class="c-sub-info">ID: ' + esc(wo.unit_id) + '</div>' : '') +
-          '<div style="margin-top:2px">' + locBadge + '</div>' +
-        '</div>' +
-        '<div class="c-col">' +
-          '<div class="c-cell-k">📁 PEKERJAAN</div>' +
-          '<div class="c-job-name" title="' + compName + '">' + compName + '</div>' +
-          '<div class="c-sub-info">Part: ' + partNum + '</div>' +
-          '<div style="font-size:11px;color:var(--text-secondary);font-weight:600">' + secName + '</div>' +
-        '</div>' +
-        '<div class="c-col">' +
-          '<div class="c-cell-k">⏱️ DURASI &amp; TARGET</div>' +
-          '<div class="c-duration-text">' + durText + '</div>' +
-          '<div style="display:flex;align-items:center;gap:4px;margin-top:2px">' + tlBadge + '</div>' +
-        '</div>' +
-        '<div class="c-col">' +
-          '<div class="c-cell-k">👥 TIM MEKANIK</div>' +
-          '<div class="c-team-summary" title="' + teamSummary + '">' + teamSummary + '</div>' +
-        '</div>' +
-      '</div>' +
-      renderWoDetailPane(wo, isL2, wid) +
     '</div>';
   });
 
   return html;
 }
 
-function renderWoDetailPane(wo, isL2, wid) {
-  var isExpanded = !!expandedWoMap[wid];
-  var html = '<div class="compact-detail-pane" id="wo_detail_' + esc(wid) + '" data-wo-id="' + esc(wid) + '" style="' + (isExpanded ? 'display:block' : 'display:none') + '">';
+function renderWoDetailContent(wo, isL2, wid) {
+  var html = '';
 
   if (wo.kembar && wo.kembar.length > 0) {
     html += '<div class="detail-section-box warn" style="background:#FEF2F2;border-color:#FCA5A5;color:#991B1B">' +
@@ -4344,12 +4347,6 @@ function renderWoDetailPane(wo, isL2, wid) {
   }
   html += '</div>';
 
-  html += '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px">' +
-    '<button type="button" class="mini" style="background:#10B981;color:#fff" onclick="event.stopPropagation(); openApproveForm(\'' + esc(wid) + '\')">✓ Approve WO Ini</button>' +
-    '<button type="button" class="mini secondary" onclick="event.stopPropagation(); toggleWoDetail(\'' + esc(wid) + '\')">🔼 Tutup Detail</button>' +
-  '</div>';
-
-  html += '</div>';
   return html;
 }
 function renderActiveList(){
