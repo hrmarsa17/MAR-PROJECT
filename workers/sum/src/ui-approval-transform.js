@@ -409,8 +409,8 @@ const sumToolbar = `<div class="sum-approval-toolbar">
     <button type="button" class="sum-toolbar-button" id="sumFilterAll" aria-pressed="false" onclick="sumSetApprovalDateFilter('all')">Semua dimuat (<span id="sumAllCount">0</span>)</button>
   </div>
   <div class="sum-approval-actions">
-    <button type="button" class="sum-toolbar-button" id="sumExpandAll" onclick="sumToggleAllWoDetails()">Buka Semua Detail</button>
-    <button type="button" class="sum-toolbar-button" id="sumSelectAll" onclick="sumToggleAllWoSelection()">Pilih Semua yang Ditampilkan</button>
+    <button type="button" class="sum-toolbar-button" id="sumExpandAll" onclick="sumToggleAllWoDetails()">📂 Buka Semua Detail</button>
+    <button type="button" class="sum-toolbar-button" id="sumSelectAll" onclick="sumToggleAllWoSelection()">☑️ Pilih Semua di Halaman Ini</button>
   </div>
 </div>`;
 
@@ -444,34 +444,38 @@ const sumStyles = `
 .sum-toolbar-button[aria-pressed="true"]{background:#1e40af;color:#fff;border-color:#1e40af}
 .sum-toolbar-button:disabled,.sum-detail-toggle:disabled{opacity:.55;cursor:not-allowed}
 #pendingGrid{display:flex!important;flex-direction:column;gap:10px}
-#pendingGrid .sum-compact-card{display:grid;grid-template-columns:minmax(185px,.95fr) minmax(0,2.7fr) auto auto;align-items:center;gap:12px;width:100%;max-width:none;padding:12px 16px;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #1e40af;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.05);transition:border-color .15s,box-shadow .15s}
+#pendingGrid .sum-compact-card{display:grid;grid-template-columns:minmax(195px,1fr) minmax(0,2.7fr) auto auto;align-items:center;gap:12px;width:100%;max-width:none;padding:12px 16px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.04);transition:border-color .15s,box-shadow .15s}
 #pendingGrid .sum-compact-card:hover{border-color:#93c5fd;box-shadow:0 4px 12px rgba(30,64,175,.08)}
 #pendingGrid .sum-compact-card.sum-date-hidden{display:none!important}
 .sum-today-empty{margin:0 0 12px;padding:12px 14px;border:1px solid #dbeafe;border-radius:10px;background:#eff6ff;color:#1e3a8a}
 .sum-today-empty[hidden]{display:none!important}
 #pendingGrid .sum-compact-card.sum-selected{border-color:#2563eb;background:#f8fbff;box-shadow:0 0 0 2px rgba(37,99,235,.15)}
-#pendingGrid .sum-compact-card .wo-header{grid-column:1;display:flex;align-items:center;gap:10px;margin:0;padding:0;border:0;min-width:0}
-#pendingGrid .sum-compact-card .wo-header-main{display:flex;flex-direction:column;gap:4px;min-width:0}
-#pendingGrid .sum-compact-card .wo-number{font-size:0.95rem;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pendingGrid .sum-compact-card .wo-header-right{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}
+#pendingGrid .sum-compact-card .wo-header{grid-column:1;grid-row:1;display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;column-gap:10px;row-gap:3px;margin:0;padding:0;border:0;min-width:0}
+#pendingGrid .sum-compact-card .sum-check-wrap{grid-column:1;grid-row:1/span 3;align-self:center}
+#pendingGrid .sum-compact-card .wo-number{grid-column:2;grid-row:1;font-size:0.93rem;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pendingGrid .sum-compact-card .sum-wo-time{grid-column:2;grid-row:2;font-size:11px;color:#64748b;display:flex;align-items:center;gap:4px}
+#pendingGrid .sum-compact-card .wo-header-right{grid-column:2;grid-row:3;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px;margin-top:2px}
 #pendingGrid .sum-compact-card .status-badge{padding:2px 8px;font-size:11px;border-radius:999px}
 #pendingGrid .sum-compact-card .timeliness-badge{padding:2px 7px;font-size:10px;border-radius:999px}
 .sum-wo-check{width:18px;height:18px;accent-color:#1e40af;flex:0 0 auto;cursor:pointer}
 .sum-check-wrap{display:flex;align-items:center;justify-content:center;flex:0 0 auto}
-.sum-compact-row{grid-column:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;min-width:0}
-.sum-compact-field{min-width:0;display:flex;flex-direction:column;gap:2px}
+.sum-compact-row{grid-column:2;grid-row:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;min-width:0}
+.sum-compact-field{min-width:0;display:flex;flex-direction:column;gap:3px}
 .sum-compact-field small{font-size:10px;letter-spacing:.04em;font-weight:700;color:#64748b;text-transform:uppercase}
 .sum-compact-field strong{font-size:13px;line-height:1.3;color:#0f172a;overflow-wrap:anywhere}
 .sum-compact-field span{font-size:11.5px;line-height:1.3;color:#64748b;overflow-wrap:anywhere}
-.sum-detail-toggle{grid-column:3;white-space:nowrap;padding:8px 12px;font-size:12.5px}
-#pendingGrid .sum-compact-card .wo-actions{grid-column:4;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;margin:0!important;padding:0!important;border:0!important}
+.sum-loc-pill{display:inline-flex;align-items:center;gap:3px;width:fit-content;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;text-transform:uppercase}
+.sum-loc-field{background:#fef9c3;color:#854d0e}
+.sum-loc-workshop{background:#e0f2fe;color:#0369a1}
+.sum-detail-toggle{grid-column:3;grid-row:1;white-space:nowrap;padding:8px 12px;font-size:12.5px}
+#pendingGrid .sum-compact-card .wo-actions{grid-column:4;grid-row:1;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;margin:0!important;padding:0!important;border:0!important}
 #pendingGrid .sum-compact-card .wo-actions .btn{min-height:36px;padding:7px 11px;font-size:12.5px;border-radius:9px;flex:0 0 auto!important;display:inline-flex;align-items:center;justify-content:center;gap:4px}
-#pendingGrid .sum-compact-card .wo-actions .btn-approve{background:#1e40af!important;color:#fff!important;padding:7px 14px;font-weight:700}
+#pendingGrid .sum-compact-card .wo-actions .btn-approve{order:1;background:#1e40af!important;color:#fff!important;padding:7px 14px;font-weight:700}
 #pendingGrid .sum-compact-card .wo-actions .btn-approve:hover:not(:disabled){background:#1d4ed8!important}
-#pendingGrid .sum-compact-card .wo-actions .btn-edit{background:#f59e0b!important;color:#fff!important;width:36px;padding:0}
-#pendingGrid .sum-compact-card .wo-actions .btn-cancel-wo{background:#64748b!important;color:#fff!important;width:36px;padding:0}
-#pendingGrid .sum-compact-card .wo-actions .btn-reject{background:#ef4444!important;color:#fff!important;width:36px;padding:0}
-#pendingGrid .sum-compact-card .sum-expired-strip{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:8px 12px;border-radius:10px;font-size:12px;font-weight:700}
+#pendingGrid .sum-compact-card .wo-actions .btn-edit{order:2;background:#f59e0b!important;color:#fff!important;width:36px;padding:0}
+#pendingGrid .sum-compact-card .wo-actions .btn-cancel-wo{order:3;background:#64748b!important;color:#fff!important;width:36px;padding:0}
+#pendingGrid .sum-compact-card .wo-actions .btn-reject{order:4;background:#ef4444!important;color:#fff!important;width:36px;padding:0}
+#pendingGrid .sum-compact-card .sum-expired-strip{grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700}
 #pendingGrid .sum-compact-card .sum-expired-strip .btn{background:#ef4444;color:#fff;padding:6px 12px;font-size:12px;border-radius:8px;white-space:nowrap;width:auto!important;margin:0!important}
 #pendingGrid .sum-compact-card:not(.sum-expanded)>.wo-section,#pendingGrid .sum-compact-card:not(.sum-expanded)>.override-log{display:none!important}
 #pendingGrid .sum-compact-card.sum-expanded{display:block;max-width:none}
@@ -557,13 +561,20 @@ export function transformSumApproval(html) {
   output = output.slice(0, numberStart) + checkbox + output.slice(numberStart);
   const adjustedSectionStart = sectionStart + checkbox.length;
   const compactSummary = `<div class="sum-compact-row">
-              <div class="sum-compact-field"><small>Unit &amp; lokasi</small><strong><?= wo.unit.unit_name ?></strong><span><?= wo.unit.unit_id ?> · <?= wo.location === 'field' ? 'Field' : 'Workshop' ?></span></div>
-              <div class="sum-compact-field"><small>Pekerjaan / komponen</small><strong><?= wo.component.component_name ?></strong><span><?= wo.component.component_no ?> · <?= wo.component.category ?></span></div>
-              <div class="sum-compact-field"><small>Durasi &amp; tim</small><strong><?= fmtJam(wo.actual_hours) ?> / target <?= fmtJam(wo.effective_target_hours) ?></strong><span><? if (wo.effective_team && wo.effective_team.length) { ?><?= wo.effective_team[0].mechanic_name ?><? if (wo.effective_team.length > 1) { ?> +<?= wo.effective_team.length - 1 ?><? } ?><? } else { ?>- <? } ?></span></div>
+              <div class="sum-compact-field"><small>Unit &amp; lokasi</small><strong><?= wo.location === 'field' ? '🚜' : '🏭' ?> <?= wo.unit.unit_name ?> <span style="font-weight:400;color:#64748b;">(<?= wo.unit.unit_id ?>)</span></strong><span class="sum-loc-pill <?= wo.location === 'field' ? 'sum-loc-field' : 'sum-loc-workshop' ?>"><?= wo.location === 'field' ? '🚜 LAPANGAN' : '🏭 BENGKEL' ?></span></div>
+              <div class="sum-compact-field"><small>Pekerjaan / komponen</small><strong><?= wo.component.component_name ?></strong><span><?= wo.component.category ?> · No: <?= wo.component.component_no ?></span></div>
+              <div class="sum-compact-field"><small>Durasi &amp; tim</small><strong>⏱️ <?= fmtJam(wo.actual_hours) ?> <span style="font-weight:400;color:#64748b;">/ tgt <?= fmtJam(wo.effective_target_hours) ?></span></strong><span>👥 <? if (wo.effective_team && wo.effective_team.length) { ?><?= wo.effective_team[0].mechanic_name ?><? if (wo.effective_team.length > 1) { ?> +<?= wo.effective_team.length - 1 ?> org<? } ?><? } else { ?>-<? } ?></span></div>
             </div>
-            <button type="button" class="sum-detail-toggle" aria-expanded="false" onclick="sumToggleWoDetail(this)">Lihat Detail</button>
+            <button type="button" class="sum-detail-toggle" aria-expanded="false" onclick="sumToggleWoDetail(this)">👁 Lihat Detail</button>
             `;
   output = output.slice(0, adjustedSectionStart) + compactSummary + output.slice(adjustedSectionStart);
+
+  output = replaceOnce(
+    output,
+    '<div class="wo-number"><?= wo.wo_number ?></div>',
+    '<div class="wo-number"><?= wo.wo_number ?></div>\n              <div class="sum-wo-time">🕒 <?= wo.created_at ? Utilities.formatDate(new Date(wo.created_at), Session.getScriptTimeZone(), \'dd MMM yyyy HH:mm\') : \'-\' ?></div>',
+    'wo created timestamp',
+  );
 
   output = replaceOnce(
     output,
