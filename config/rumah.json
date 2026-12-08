@@ -42,8 +42,34 @@
       "aksi_worker": ["ping", "pull_my_wos", "pull_create_refs", "pull_pending", "pull_active", "pull_approved", "pull_rejected", "pull_cancelable", "pull_monitoring", "pull_monitoring_daftar", "pull_wo_detail", "debug_raw_wos", "get_vapid_key"],
       "aksi_tulis_worker": ["submit_work", "create_wo", "approve_l1", "approve_l2", "save_override", "reject", "cancel_wo", "request_transfer", "approve_transfer", "reject_transfer", "report_expired", "reopen_expired", "save_push_sub"],
       "sheet_dasar": ["ApiTokens", "Config_Mechanics"],
+      "sheet_per_aksi": {
+        "api:pull_pending": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Config_BaseSettings"],
+        "web:": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "MechanicPoints"],
+        "web:dashboard": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "MechanicPoints"],
+        "web:approvals": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "WorkOrderTeam", "Config_BaseSettings"],
+        "run:handleSupervisorApprove": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals"],
+        "run:handleSuperintendentApprove": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs"],
+        "tulis:approve_l1": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals"],
+        "tulis:approve_l2": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs"]
+      },
       "sheet_tidak_dimuat": ["ProcessedOps", "AuditLogs"],
-      "sheet_jarang_tulis": { "ProcessedOps": "op_id", "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } }
+      "sheet_jarang_tulis": { "ProcessedOps": "op_id", "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } },
+      "sheet_jarang_wo": {
+        "aksi": ["run:handleSupervisorApprove", "run:handleSuperintendentApprove", "api:approve_l1", "api:approve_l2"],
+        "sheet": {
+          "WorkOrders_Archive": "id",
+          "Approvals": "wo_id",
+          "ScoringSnapshots": "wo_id",
+          "MechanicPoints": "wo_id",
+          "WorkOrderTeam": "wo_id"
+        }
+      },
+      "rpc_baca_per_aksi": {
+        "api:pull_pending": "sum_baca_pending_sql",
+        "web:approvals": "sum_baca_pending_sql",
+        "web:": "sum_baca_dashboard_sql",
+        "web:dashboard": "sum_baca_dashboard_sql"
+      }
     }
   },
   "kmbtra": {

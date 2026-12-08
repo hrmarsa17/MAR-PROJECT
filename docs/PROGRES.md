@@ -12,6 +12,14 @@ Formatnya:
 
 ---
 
+### 2026-12-08 · Gabriel (+ Antigravity) · sum — SQL native pending/dashboard + optimasi L2
+- Berubah: terapkan optimasi yang sama dengan KMB TRA ke SUM V2:
+  1. RPC SQL native `public.sum_baca_pending_sql` (300 arsip terbaru + `WorkOrderTeam` milik WO aktif/arsip) dan `public.sum_baca_dashboard_sql` (45 hari terakhir) di `db/sum/sum_sql.sql`, diterapkan ke Supabase Gedung 1. Benchmark live: `sum_baca_pending_sql` `781 ms` (`570 KB`), `sum_baca_dashboard_sql` `1.058 ms` (`5,6 MB`).
+  2. Daftarkan `sheet_per_aksi`, `sheet_jarang_wo`, dan `rpc_baca_per_aksi` untuk `sum` di `config/rumah.json`.
+  3. Tambahkan `_queryRowsByCol` (`TextFinder`) di `workers/sum/gas/gas-kamar.js` (`_hasApprovalRecord`, `getScoringSnapshot`, `awardPointsToMechanics`, `getTeamMembers`, `pingTeamOfWo`) + `.matchCase(true)` dan **swap-and-pop O(1)** di `_archiveWorkOrderLocked`.
+  4. 3/3 file Vitest SUM (`12/12` tes) lulus; `abadiops-sum` di-deploy (sekaligus membawa perbaikan tulis-ulang link `/web` dari `gas-rumah.js`).
+- Belum selesai: perubahan di `workers/sum/gas/gas-kamar.js` (gitignored) perlu dimasukkan ke sumber GAS / `tools/kembar/bundel-gas.mjs` bila suatu saat membundel ulang.
+
 ### 2026-12-07 · Gabriel (+ Antigravity) · kmb (kmbtra) — Tahap 1 SQL native (`web:approvals` & `pull_pending`)
 - Berubah: tambah RPC SQL native `public.kmb_baca_pending_sql(p_hanya, p_arsip_limit)` di `db/kmb/kmb_pending_sql.sql` (sudah diterapkan ke Supabase Gedung 1) untuk membaca antrean pending KMB TRA tanpa memuat penuh `WorkOrders_Archive` (17.746 → 300 baris terbaru) dan `WorkOrderTeam` (58.330 → hanya baris milik WO aktif + 300 arsip terbaru via indeks `wo_id`). Didaftarkan di `config/rumah.json` (`rpc_baca_per_aksi` untuk `api:pull_pending` dan `web:approvals`) dan `workers/bersama/gas-rumah.js` (`bacaCerminRpcKhusus`). Uji nyata ke Supabase Gedung 1: SQL `440 ms`, `pull_pending` `168 ms`, `web:approvals` `73 ms`, `baca_dilewati: []`; 6/6 file Vitest (18/18 tes) lulus.
 - Belum selesai: Tahap 2 (migrasi SQL native untuk `approve_l1` & `approve_l2`).
