@@ -106,7 +106,7 @@ BEGIN
   ) u;
 
   FOR r IN SELECT sheet, tabel, headers, tipe, sinkron_at::text AS versi FROM sum.cermin_header ORDER BY sheet LOOP
-    IF p_hanya IS NOT NULL AND NOT (r.sheet = ANY (p_hanya)) THEN
+    IF p_hanya IS NOT NULL AND NOT (r.sheet = ANY (p_hanya)) AND r.sheet <> 'AuditLogs' THEN
       CONTINUE;
     END IF;
     v_tanggal := (SELECT coalesce(jsonb_agg(coalesce(r.tipe ->> u.h, '') LIKE '%tanggal%' ORDER BY u.i), '[]'::jsonb)::text
@@ -127,6 +127,10 @@ BEGIN
         INTO v_rows
         FROM sum.mechanic_points
        WHERE coalesce(data ->> 'awarded_at', '') >= v_batas;
+    ELSIF r.sheet = 'AuditLogs' THEN
+      SELECT '[' || coalesce(string_agg(nilai::text, ',' ORDER BY baris), '') || ']'
+        INTO v_rows
+        FROM (SELECT baris, nilai FROM sum.audit_logs ORDER BY baris DESC LIMIT 50) sub;
     ELSE
       EXECUTE format('SELECT ''['' || coalesce(string_agg(nilai::text, '','' ORDER BY baris), '''') || '']'' FROM sum.%I', r.tabel)
          INTO v_rows;
