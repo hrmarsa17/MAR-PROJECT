@@ -12,6 +12,14 @@ Formatnya:
 
 ---
 
+### 2026-12-08 · Gabriel (+ Antigravity) · bersama (4 PWA) — perbaikan bulk approval PWA
+- Berubah: perbaiki 3 celah di bulk approval PWA (`pwa/kmb/app.js`, `pwa/kmbbupr/app.js`, `pwa/kmbprojek/app.js`, `pwa/sum/app.js`):
+  1. Hapus `requestBgSync()` prematur sebelum `step(0)` di `startBulkApprovalQueue` (`kmb`, `kmbbupr`, `kmbprojek`) agar Service Worker tidak balapan dengan `step(index)` saat online.
+  2. Tangani `res.retry_later` sebagai tetap `queued` + `requestBgSync()` (bukan `failed` permanen) di `kmb`, `kmbbupr`, `kmbprojek`.
+  3. Di `pwa/sum/app.js`, tunda `syncNow(false)` sampai antrean bulk selesai/dihentikan agar tidak memicu 4 panggilan `pull_*` berat di tiap item.
+  4. `node --check` keempat `app.js` dan 3/3 file Vitest (`23/23` tes) lulus.
+- Belum selesai: -
+
 ### 2026-12-08 · Gabriel (+ Antigravity) · sum — SQL native pending/dashboard + optimasi L2
 - Berubah: terapkan optimasi yang sama dengan KMB TRA ke SUM V2:
   1. RPC SQL native `public.sum_baca_pending_sql` (300 arsip terbaru + `WorkOrderTeam` milik WO aktif/arsip) dan `public.sum_baca_dashboard_sql` (45 hari terakhir) di `db/sum/sum_sql.sql`, diterapkan ke Supabase Gedung 1. Benchmark live: `sum_baca_pending_sql` `781 ms` (`570 KB`), `sum_baca_dashboard_sql` `1.058 ms` (`5,6 MB`).

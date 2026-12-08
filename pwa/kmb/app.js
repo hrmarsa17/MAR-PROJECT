@@ -3959,7 +3959,6 @@ function startBulkApprovalQueue() {
     });
     clearSelectedWos();
     renderAll();
-    requestBgSync();
 
     var progressFill = document.getElementById('bulkProgressFill');
     var statusText = document.getElementById('bulkProgressStatusText');
@@ -4049,6 +4048,13 @@ function startBulkApprovalQueue() {
           if (logItem) {
             logItem.className = 'bulk-log-item success';
             logItem.innerHTML = '<span>✅ ' + esc(op.wo_number) + '</span><span>Berhasil disetujui ✓</span>';
+          }
+        } else if (res && res.retry_later) {
+          op.status = 'queued';
+          requestBgSync();
+          if (logItem) {
+            logItem.className = 'bulk-log-item running';
+            logItem.innerHTML = '<span>⏳ ' + esc(op.wo_number) + '</span><span style="color:#d97706">Server ramai — dicoba ulang otomatis</span>';
           }
         } else {
           failCount++;

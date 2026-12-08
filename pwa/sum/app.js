@@ -1459,8 +1459,9 @@ function queueApprove(level) {
     // Sebut KEPUTUSANNYA, bukan prosesnya. "Mengirim..." membuat approver
     // menunggu sesuatu; yang dia perlu tahu adalah keputusannya sudah tercatat.
     toast('✅ '+_nomor+' disetujui'+(navigator.onLine?'':' — terkirim saat ada sinyal'));
+    var wasBulk = sumBulkApprovalRunning;
     sumAfterBulkApprove(approvedWoId);
-    syncNow(false);
+    if (!wasBulk) syncNow(false);
   }).catch(function() {
     sumBulkApprovalClosingProgrammatically = false;
     if (sumBulkApprovalRunning) sumStopBulkApproval(true);
@@ -2553,6 +2554,7 @@ function sumStopBulkApproval(silent) {
   sumBulkApprovalTotal = 0;
   sumUpdateBulkProgressNote();
   sumRefreshBulkBar();
+  if (typeof syncNow === 'function') syncNow(false);
   if (!silent) toast('Bulk approval dihentikan. WO yang sudah disetujui tetap di antrean.');
 }
 function sumApproveNext() {
@@ -2563,6 +2565,7 @@ function sumApproveNext() {
     sumUpdateBulkProgressNote();
     sumRefreshBulkBar();
     toast('✅ Semua keputusan bulk approval sudah masuk antrean.');
+    if (typeof syncNow === 'function') syncNow(false);
     return;
   }
   var woId = String(sumBulkApprovalQueue[0]);
