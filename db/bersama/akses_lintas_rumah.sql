@@ -20,6 +20,7 @@ CREATE INDEX IF NOT EXISTS akses_lintas_rumah_asal_idx
   WHERE aktif;
 
 REVOKE ALL ON TABLE public.akses_lintas_rumah FROM PUBLIC, anon, authenticated;
+ALTER TABLE public.akses_lintas_rumah ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON SEQUENCE public.akses_lintas_rumah_id_seq FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.akses_lintas_rumah TO service_role;
 GRANT ALL ON SEQUENCE public.akses_lintas_rumah_id_seq TO service_role;
