@@ -179,6 +179,7 @@
         }
       },
       "rpc_baca_per_aksi": {
+        "api:pull_my_wos": "kmb_baca_dashboard_sql",
         "api:pull_pending": "kmb_baca_pending_sql",
         "api:pull_approved": "kmb_baca_dashboard_sql",
         "api:pull_rejected": "kmb_baca_dashboard_sql",
@@ -186,7 +187,8 @@
         "web:approvals": "kmb_baca_pending_sql",
         "web:": "kmb_baca_dashboard_sql",
         "web:dashboard": "kmb_baca_dashboard_sql",
-        "web:mechanic": "kmb_baca_dashboard_sql"
+        "web:mechanic": "kmb_baca_dashboard_sql",
+        "pemicu:penjagaOtomatis": "kmb_baca_dashboard_sql"
       }
     }
   },

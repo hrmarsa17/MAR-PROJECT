@@ -12,6 +12,13 @@ Formatnya:
 
 ---
 
+### 2026-12-09 · Gabriel (+ Antigravity) · bersama (kmbtra & sum) — perbaikan `payload.wo_id`, `pull_my_wos`, `penjagaOtomatis`
+- Berubah:
+  1. `workers/bersama/gas-rumah.js` (`jalankanApiLokal`): baca `isi.wo_id || isi.payload?.wo_id` sehingga `sheet_jarang_wo` untuk `approve_l1`/`approve_l2` aktif juga saat dikirim dari PWA HP (SUM & KMB TRA).
+  2. `config/rumah.json` (`kmbtra.gas.rpc_baca_per_aksi`): arahkan `api:pull_my_wos` dan `pemicu:penjagaOtomatis` ke `kmb_baca_dashboard_sql` agar tidak memuat penuh 59 ribu `WorkOrderTeam` dan 18,5 ribu `WorkOrders_Archive`.
+  3. 4/4 file Vitest (`14/14` tes) lulus; deploy `abadiops-kmb` & `abadiops-sum`.
+- Belum selesai: -
+
 ### 2026-12-09 · Gabriel (+ Antigravity) · bersama (kmbtra & sum) — SQL native `pull_approved`, `pull_rejected`, `pull_monitoring`, `web:mechanic`
 - Berubah: perluas `kmb_baca_dashboard_sql` (`db/kmb/kmb_pending_sql.sql`) dan `sum_baca_dashboard_sql` (`db/sum/sum_sql.sql`) untuk menyaring `Approvals` dan `ScoringSnapshots` berdasarkan `v_wo_ids` (WO aktif + 45 hari terakhir), serta daftarkan `api:pull_approved`, `api:pull_rejected`, `api:pull_monitoring`, dan `web:mechanic` di `config/rumah.json` (`rpc_baca_per_aksi`). Terapkan SQL ke Supabase Gedung 1; benchmark live: KMB `3.692 ms`, SUM `2.106 ms`; 5/5 file Vitest (`16/16` tes) lulus.
 - Belum selesai: -

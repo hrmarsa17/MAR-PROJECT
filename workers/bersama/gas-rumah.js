@@ -211,7 +211,7 @@ async function jalankanApiLokal(env, url, ctx, teks, isi, aksi, p, saklar) {
   const tulisDiWorker = (p.gas.aksi_tulis_worker || []).includes(aksi) && bolehTulis(saklar, env);
 
   if (tulisDiWorker) {
-    const woId = String((isi && isi.wo_id) || '').trim();
+    const woId = String((isi && (isi.wo_id || (isi.payload && isi.payload.wo_id))) || '').trim();
     const h = await jalankanDanSimpan(env, p, url, `tulis:${aksi}`, { jarang: sheetJarang(p, String(isi.op_id || ''), `api:${aksi}`, woId) }, (G) => {
       const keluar = G.doPost(buatPermintaanPost(teks));
       return keluar && keluar.getContent ? keluar.getContent() : '';
