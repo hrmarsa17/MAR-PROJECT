@@ -4230,18 +4230,16 @@ function renderWoDetailContent(wo, isL2, wid) {
   var team = wo.team || [];
   html += '<div class="detail-team-box">' +
     '<div style="display:flex;justify-content:space-between;align-items:center">' +
-      '<b style="font-size:11px;text-transform:uppercase;color:var(--text-secondary)">👥 Tim Mekanik &amp; Persentase Kontribusi:</b>' +
+      '<b style="font-size:11px;text-transform:uppercase;color:var(--text-secondary)">👥 Tim Mekanik (Poin Penuh 100% per Mekanik):</b>' +
       '<span style="font-size:11px;color:var(--primary);font-weight:700">' + team.length + ' Mekanik</span>' +
     '</div>';
 
   if (team.length > 0) {
-    var sharePerMech = Math.round(100 / team.length);
     html += '<table class="team-table">' +
       '<thead>' +
         '<tr>' +
           '<th>Nama Mekanik</th>' +
           '<th>ID / NIK</th>' +
-          '<th style="text-align:right">Kontribusi</th>' +
           '<th style="text-align:right">Poin</th>' +
         '</tr>' +
       '</thead>' +
@@ -4249,12 +4247,10 @@ function renderWoDetailContent(wo, isL2, wid) {
     team.forEach(function(m) {
       var mName = (typeof m === 'string') ? m : esc(m.mechanic_name || m.name || '-');
       var mId = (typeof m === 'string') ? '-' : esc(m.mechanic_id || m.id || '-');
-      var mPct = (typeof m === 'object' && (m.share_pct || m.contribution_pct)) ? (m.share_pct || m.contribution_pct) : sharePerMech;
       html += '<tr>' +
         '<td><b>' + mName + '</b></td>' +
         '<td style="color:var(--text-secondary)">' + mId + '</td>' +
-        '<td style="text-align:right;font-weight:700;color:var(--primary)">' + mPct + '%</td>' +
-        '<td style="text-align:right;font-weight:700">' + (wo.base_points || 0) + ' pts</td>' +
+        '<td style="text-align:right;font-weight:700;color:var(--primary)">Poin Penuh (100%)</td>' +
       '</tr>';
     });
     html += '</tbody></table>';

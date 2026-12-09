@@ -4340,12 +4340,10 @@ function renderWoDetailContent(wo, isL2, wid) {
       '<span style="font-size:11px;color:var(--primary);font-weight:700">' + team.length + ' Mekanik</span>' +
     '</div>';
   if (team.length > 0) {
-    var sharePerMech = Math.round(100 / team.length);
-    html += '<table class="team-table"><thead><tr><th>Nama Mekanik</th><th style="text-align:right">Kontribusi</th></tr></thead><tbody>';
+    html += '<table class="team-table"><thead><tr><th>Nama Mekanik</th><th style="text-align:right">Poin</th></tr></thead><tbody>';
     team.forEach(function(m) {
       var mName = (typeof m === 'string') ? m : esc(m.mechanic_name || m.name || '-');
-      var mPct = (typeof m === 'object' && (m.percentage || m.share_pct || m.contribution_pct)) ? (m.percentage || m.share_pct || m.contribution_pct) : sharePerMech;
-      html += '<tr><td><b>' + mName + '</b></td><td style="text-align:right;font-weight:700;color:var(--primary)">' + mPct + '%</td></tr>';
+      html += '<tr><td><b>' + mName + '</b></td><td style="text-align:right;font-weight:700;color:var(--primary)">Poin Penuh (100%)</td></tr>';
     });
     html += '</tbody></table>';
   } else {
