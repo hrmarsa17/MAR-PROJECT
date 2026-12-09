@@ -127,6 +127,16 @@ BEGIN
         INTO v_rows
         FROM sum.mechanic_points
        WHERE coalesce(data ->> 'awarded_at', '') >= v_batas;
+    ELSIF r.sheet = 'Approvals' THEN
+      SELECT '[' || coalesce(string_agg(nilai::text, ',' ORDER BY baris), '') || ']'
+        INTO v_rows
+        FROM sum.approvals
+       WHERE data ->> 'wo_id' = ANY (coalesce(v_wo_ids, '{}'::text[]));
+    ELSIF r.sheet = 'ScoringSnapshots' THEN
+      SELECT '[' || coalesce(string_agg(nilai::text, ',' ORDER BY baris), '') || ']'
+        INTO v_rows
+        FROM sum.scoring_snapshots
+       WHERE data ->> 'wo_id' = ANY (coalesce(v_wo_ids, '{}'::text[]));
     ELSIF r.sheet = 'AuditLogs' THEN
       SELECT '[' || coalesce(string_agg(nilai::text, ',' ORDER BY baris), '') || ']'
         INTO v_rows

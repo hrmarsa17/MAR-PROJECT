@@ -44,8 +44,12 @@
       "sheet_dasar": ["ApiTokens", "Config_Mechanics"],
       "sheet_per_aksi": {
         "api:pull_pending": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Config_BaseSettings"],
+        "api:pull_approved": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals", "MechanicPoints"],
+        "api:pull_rejected": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals"],
+        "api:pull_monitoring": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "MechanicPoints", "ScoringSnapshots", "Config_BaseSettings"],
         "web:": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "MechanicPoints"],
         "web:dashboard": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "MechanicPoints"],
+        "web:mechanic": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_BaseSettings"],
         "web:approvals": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "WorkOrderTeam", "Config_BaseSettings"],
         "run:handleSupervisorApprove": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals"],
         "run:handleSuperintendentApprove": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs"],
@@ -66,9 +70,13 @@
       },
       "rpc_baca_per_aksi": {
         "api:pull_pending": "sum_baca_pending_sql",
+        "api:pull_approved": "sum_baca_dashboard_sql",
+        "api:pull_rejected": "sum_baca_dashboard_sql",
+        "api:pull_monitoring": "sum_baca_dashboard_sql",
         "web:approvals": "sum_baca_pending_sql",
         "web:": "sum_baca_dashboard_sql",
-        "web:dashboard": "sum_baca_dashboard_sql"
+        "web:dashboard": "sum_baca_dashboard_sql",
+        "web:mechanic": "sum_baca_dashboard_sql"
       }
     }
   },
@@ -172,9 +180,13 @@
       },
       "rpc_baca_per_aksi": {
         "api:pull_pending": "kmb_baca_pending_sql",
+        "api:pull_approved": "kmb_baca_dashboard_sql",
+        "api:pull_rejected": "kmb_baca_dashboard_sql",
+        "api:pull_monitoring": "kmb_baca_dashboard_sql",
         "web:approvals": "kmb_baca_pending_sql",
         "web:": "kmb_baca_dashboard_sql",
-        "web:dashboard": "kmb_baca_dashboard_sql"
+        "web:dashboard": "kmb_baca_dashboard_sql",
+        "web:mechanic": "kmb_baca_dashboard_sql"
       }
     }
   },

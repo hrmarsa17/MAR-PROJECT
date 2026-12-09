@@ -135,6 +135,16 @@ BEGIN
         INTO v_rows
         FROM kmb.mechanic_points
        WHERE coalesce(data ->> 'awarded_at', '') >= v_batas;
+    ELSIF r.sheet = 'Approvals' THEN
+      SELECT '[' || coalesce(string_agg(nilai::text, ',' ORDER BY baris), '') || ']'
+        INTO v_rows
+        FROM kmb.approvals
+       WHERE data ->> 'wo_id' = ANY (coalesce(v_wo_ids, '{}'::text[]));
+    ELSIF r.sheet = 'ScoringSnapshots' THEN
+      SELECT '[' || coalesce(string_agg(nilai::text, ',' ORDER BY baris), '') || ']'
+        INTO v_rows
+        FROM kmb.scoring_snapshots
+       WHERE data ->> 'wo_id' = ANY (coalesce(v_wo_ids, '{}'::text[]));
     ELSE
       EXECUTE format('SELECT ''['' || coalesce(string_agg(nilai::text, '','' ORDER BY baris), '''') || '']'' FROM kmb.%I', r.tabel)
          INTO v_rows;

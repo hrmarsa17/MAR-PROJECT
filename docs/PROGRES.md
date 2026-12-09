@@ -12,6 +12,10 @@ Formatnya:
 
 ---
 
+### 2026-12-09 · Gabriel (+ Antigravity) · bersama (kmbtra & sum) — SQL native `pull_approved`, `pull_rejected`, `pull_monitoring`, `web:mechanic`
+- Berubah: perluas `kmb_baca_dashboard_sql` (`db/kmb/kmb_pending_sql.sql`) dan `sum_baca_dashboard_sql` (`db/sum/sum_sql.sql`) untuk menyaring `Approvals` dan `ScoringSnapshots` berdasarkan `v_wo_ids` (WO aktif + 45 hari terakhir), serta daftarkan `api:pull_approved`, `api:pull_rejected`, `api:pull_monitoring`, dan `web:mechanic` di `config/rumah.json` (`rpc_baca_per_aksi`). Terapkan SQL ke Supabase Gedung 1; benchmark live: KMB `3.692 ms`, SUM `2.106 ms`; 5/5 file Vitest (`16/16` tes) lulus.
+- Belum selesai: -
+
 ### 2026-12-08 · Gabriel (+ Antigravity) · bersama (4 PWA) — perbaikan bulk approval PWA
 - Berubah: perbaiki 3 celah di bulk approval PWA (`pwa/kmb/app.js`, `pwa/kmbbupr/app.js`, `pwa/kmbprojek/app.js`, `pwa/sum/app.js`):
   1. Hapus `requestBgSync()` prematur sebelum `step(0)` di `startBulkApprovalQueue` (`kmb`, `kmbbupr`, `kmbprojek`) agar Service Worker tidak balapan dengan `step(index)` saat online.
