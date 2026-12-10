@@ -12,6 +12,13 @@ Formatnya:
 
 ---
 
+### 2026-12-10 · Gabriel (+ Antigravity) · bersama (kmbtra & sum) — selesaikan `data.wo_id` HP, `pull_my_wos` per-mekanik, dan `penjagaOtomatis` SUM
+- Berubah:
+  1. `workers/bersama/gas-rumah.js`: koreksi pembacaan `wo_id` dari PWA SW (`isi.data?.wo_id || isi.wo_id || isi.payload?.wo_id`) — entri 9 Des (`119bdbe`) keliru membaca `isi.payload.wo_id` saja sehingga `sheet_jarang_wo` belum aktif untuk approve dari HP; kini aktif untuk keempat rumah.
+  2. `db/kmb/kmb_my_wos_sql.sql` & `db/sum/sum_my_wos_sql.sql` + `config/rumah.json`: `api:pull_my_wos` memakai RPC per-mekanik (`{ rpc, token: true }`) dan `pemicu:penjagaOtomatis` di `sum` diarahkan ke `sum_baca_dashboard_sql`; `ScoringSnapshots` dipertahankan di `sum.sheet_jarang_wo`.
+  3. Verifikasi: uji kembar `pull_my_wos` RPC vs baca penuh **100% identik** (`KMB TYRE-001`: `563 ms`, `4.990 WO`; `SUM MECH-000`: `113 ms`, `39 WO`, `dilewati: []`). Cek DB: **0** WO `approved` yang kekurangan `MechanicPoints` di `kmb` maupun `sum`. Vitest 6/6 file (`17/17` tes) lulus.
+- Belum selesai: usulan optimasi `woIds.indexOf(...)` → `Set` di GAS `pull_my_wos` menunggu persetujuan Gabriel bila ingin `clasp push`.
+
 ### 2026-12-09 · Gabriel (+ Antigravity) · bersama (kmbtra & sum) — perbaikan `payload.wo_id`, `pull_my_wos`, `penjagaOtomatis`
 - Berubah:
   1. `workers/bersama/gas-rumah.js` (`jalankanApiLokal`): baca `isi.wo_id || isi.payload?.wo_id` sehingga `sheet_jarang_wo` untuk `approve_l1`/`approve_l2` aktif juga saat dikirim dari PWA HP (SUM & KMB TRA).

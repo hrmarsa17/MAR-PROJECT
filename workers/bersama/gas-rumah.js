@@ -211,7 +211,22 @@ async function jalankanApiLokal(env, url, ctx, teks, isi, aksi, p, saklar) {
   const tulisDiWorker = (p.gas.aksi_tulis_worker || []).includes(aksi) && bolehTulis(saklar, env);
 
   if (tulisDiWorker) {
-    const woId = String((isi && (isi.wo_id || (isi.payload && isi.payload.wo_id))) || '').trim();
+    // ── TEMPAT wo_id ──────────────────────────────────────────────────────
+    // Bentuk kiriman PWA yang SEBENARNYA dikirim service worker:
+    //   { token, action, data: <payload>, op_id }        (pwa/*/sw.js)
+    // Jadi wo_id ada di `data.wo_id` — bukan di `wo_id` tingkat atas, dan
+    // bukan di `payload.wo_id` (payload sudah jadi `data` sebelum dikirim).
+    //
+    // SEBELUM perbaikan ini, wo_id selalu kosong untuk approve yang dikirim
+    // dari aplikasi HP → `sheet_jarang_wo` tak pernah aktif → approve memuat
+    // SELURUH Approvals, MechanicPoints, ScoringSnapshots, dan WorkOrderTeam
+    // (SUM ±98 ribu baris, KMB TRA ±193 ribu baris) → memori habis. Tekanan
+    // approve borongan pun menumpuk di situ.
+    //
+    // `isi.wo_id` dan `isi.payload.wo_id` tetap dibaca: bentuk itu dipakai
+    // pemanggil lain (uji, alat), dan urutannya tidak boleh mengubah
+    // jawaban mana pun.
+    const woId = String((isi && (isi.data && isi.data.wo_id) || isi.wo_id || (isi.payload && isi.payload.wo_id)) || '').trim();
     const h = await jalankanDanSimpan(env, p, url, `tulis:${aksi}`, { jarang: sheetJarang(p, String(isi.op_id || ''), `api:${aksi}`, woId) }, (G) => {
       const keluar = G.doPost(buatPermintaanPost(teks));
       return keluar && keluar.getContent ? keluar.getContent() : '';
@@ -228,7 +243,7 @@ async function jalankanApiLokal(env, url, ctx, teks, isi, aksi, p, saklar) {
     const h = await jalankanBaca(env, p, url, `api:${aksi}`, (G) => {
       const keluar = G.doPost(buatPermintaanPost(teks));
       return keluar && keluar.getContent ? keluar.getContent() : '';
-    });
+    }, String((isi && isi.token) || ''));
     const info = { 'X-Abadi-Gas-Versi': String(INFO_GAS.versi), 'X-Abadi-Ms': `cermin=${h.msCermin};gas=${h.msGas}`, 'X-Abadi-Muat': h.muat || '-' };
     if (h.ok) return jawab(h.nilai, 'gas-worker', env, info);
     // Gagal tertutup: jawaban yang mungkin salah tidak pernah dikirim.
@@ -525,9 +540,15 @@ function sheetTidakAman(pesan) {
   return [...new Set(pesan.map((m) => String(m).split(/[ .]/)[0]).filter(Boolean))];
 }
 
-async function bacaCerminRpcKhusus(env, namaRpc, { semua = null, tidakDimuat = [] } = {}) {
+async function bacaCerminRpcKhusus(env, namaRpc, { semua = null, tidakDimuat = [], p_token = null } = {}) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diisi');
   const p_hanya = Array.isArray(semua) ? semua.filter((n) => !tidakDimuat.includes(n)) : null;
+  // p_token hanya dikirim ke RPC yang memang menerima parameternya
+  // (config/rumah.json rpc_baca_per_aksi: { rpc, token: true }). RPC yang
+  // tidak punya parameter itu akan menolak body's field tak dikenal, jadi
+  // bentuk rpc_baca_per_aksi menentukan apa yang boleh dikirim.
+  const body = { p_hanya };
+  if (p_token) body.p_token = p_token;
   let r;
   try {
     r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${namaRpc}`, {
@@ -537,7 +558,7 @@ async function bacaCerminRpcKhusus(env, namaRpc, { semua = null, tidakDimuat = [
         Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ p_hanya }),
+      body: JSON.stringify(body),
     });
   } catch (_) {
     return null;
@@ -551,7 +572,7 @@ async function bacaCerminRpcKhusus(env, namaRpc, { semua = null, tidakDimuat = [
 
 // Satu putaran: muat cermin sesuai daftar, siapkan GAS, jalankan kerja. Kembalikan { L, cermin, nilai } atau
 // { belajar: true } bila sheet baru harus dimuat dulu.
-async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu = null, info = null }, kerja) {
+async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu = null, info = null, token = '' }, kerja) {
   const { semua, versiSheet, meta } = info || await infoCermin(env, p.skema);
   const perAksi = (p.gas.sheet_per_aksi && Array.isArray(p.gas.sheet_per_aksi[kunci])) ? p.gas.sheet_per_aksi[kunci] : [];
   const perlu = himpunan(PERLU, kunci, [...(p.gas.sheet_dasar || []), ...perAksi]);
@@ -561,9 +582,17 @@ async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu
     ? semua.filter((n) => tanpaMuat.includes(n) || (!perlu.has(n) && !penuh.has(n) && !(n in jarangKini)))
     : tanpaMuat.slice();
   const t0 = Date.now();
-  const rpcKhusus = (p.gas.rpc_baca_per_aksi && p.gas.rpc_baca_per_aksi[kunci]) || null;
+  // rpc_baca_per_aksi: nama RPC ("nama") atau { rpc, token: true } kalau RPC itu
+  // juga menerima token (untuk menyaring baris per mekanik).
+  const aturRpc = (p.gas.rpc_baca_per_aksi && p.gas.rpc_baca_per_aksi[kunci]) || null;
+  const rpcKhusus = aturRpc ? (typeof aturRpc === 'string' ? aturRpc : aturRpc.rpc) : null;
+  const rpcMintaToken = Boolean(aturRpc && typeof aturRpc === 'object' && aturRpc.token);
   const tidakDimuatRpc = [...new Set([...tidakDimuat, ...(p.gas.sheet_tidak_dimuat || [])])];
-  const cermin = (rpcKhusus && await bacaCerminRpcKhusus(env, rpcKhusus, { semua, tidakDimuat: tidakDimuatRpc }))
+  const cermin = (rpcKhusus && await bacaCerminRpcKhusus(env, rpcKhusus, {
+    semua,
+    tidakDimuat: tidakDimuatRpc,
+    p_token: rpcMintaToken ? token : null,
+  }))
     || await bacaCermin(env, p.skema, { tidakDimuat, jarang: jarangKini, semua, versiSheet, meta });
   const t1 = Date.now();
   const { L, G } = siapkanGas(cermin, url, pemicu, env);
@@ -581,7 +610,7 @@ async function putaran(env, p, url, kunci, { jarang = {}, tanpaMuat = [], pemicu
 
 // Aksi baca: tanpa penyimpanan. Gagal tertutup bila GAS membaca sheet yang tidak boleh dimuat
 // (gas.sheet_tidak_dimuat) atau menulis.
-async function jalankanBaca(env, p, url, kunci, kerja) {
+async function jalankanBaca(env, p, url, kunci, kerja, token = '') {
   let info;
   try {
     info = await infoCermin(env, p.skema);
@@ -591,7 +620,7 @@ async function jalankanBaca(env, p, url, kunci, kerja) {
   for (let ulang = 1; ulang <= ULANG_MUAT; ulang++) {
     let h;
     try {
-      h = await putaran(env, p, url, kunci, { tanpaMuat: p.gas.sheet_tidak_dimuat || [], info }, kerja);
+      h = await putaran(env, p, url, kunci, { tanpaMuat: p.gas.sheet_tidak_dimuat || [], info, token }, kerja);
     } catch (e) {
       return { ok: false, alasan: `cermin tidak terbaca atau GAS gagal disiapkan (${e && e.message})`, msCermin: 0, msGas: 0 };
     }

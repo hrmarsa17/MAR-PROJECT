@@ -43,6 +43,7 @@
       "aksi_tulis_worker": ["submit_work", "create_wo", "approve_l1", "approve_l2", "save_override", "reject", "cancel_wo", "request_transfer", "approve_transfer", "reject_transfer", "report_expired", "reopen_expired", "save_push_sub"],
       "sheet_dasar": ["ApiTokens", "Config_Mechanics"],
       "sheet_per_aksi": {
+        "api:pull_my_wos": ["WorkOrderTeam", "WorkOrders", "WorkOrders_Archive", "MechanicPoints", "Config_Components", "Config_Units", "Config_BaseSettings"],
         "api:pull_pending": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Config_BaseSettings"],
         "api:pull_approved": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals", "MechanicPoints"],
         "api:pull_rejected": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals"],
@@ -51,13 +52,13 @@
         "web:dashboard": ["WorkOrders", "WorkOrders_Archive", "Config_BaseSettings", "Config_Components", "WorkOrderTeam", "MechanicPoints"],
         "web:mechanic": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_BaseSettings"],
         "web:approvals": ["WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_Factors", "WorkOrderTeam", "Config_BaseSettings"],
-        "run:handleSupervisorApprove": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals"],
-        "run:handleSuperintendentApprove": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs"],
-        "tulis:approve_l1": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals"],
-        "tulis:approve_l2": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs"]
+        "run:handleSupervisorApprove": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals", "ProcessedOps"],
+        "run:handleSuperintendentApprove": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs", "ProcessedOps"],
+        "tulis:approve_l1": ["Config_BaseSettings", "Config_Units", "WorkOrders", "Approvals", "ProcessedOps"],
+        "tulis:approve_l2": ["Config_BaseSettings", "Config_Components", "Config_Units", "Config_Factors", "WorkOrders", "WorkOrders_Archive", "Approvals", "ScoringSnapshots", "MechanicPoints", "WorkOrderTeam", "PushSubs", "ProcessedOps"]
       },
-      "sheet_tidak_dimuat": ["ProcessedOps", "AuditLogs"],
-      "sheet_jarang_tulis": { "ProcessedOps": "op_id", "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } },
+      "sheet_tidak_dimuat": ["AuditLogs"],
+      "sheet_jarang_tulis": { "AuditLogs": { "kolom": "id", "nilai": "~tidak-ada~" } },
       "sheet_jarang_wo": {
         "aksi": ["run:handleSupervisorApprove", "run:handleSuperintendentApprove", "api:approve_l1", "api:approve_l2"],
         "sheet": {
@@ -69,6 +70,7 @@
         }
       },
       "rpc_baca_per_aksi": {
+        "api:pull_my_wos": { "rpc": "sum_baca_my_wos_sql", "token": true },
         "api:pull_pending": "sum_baca_pending_sql",
         "api:pull_approved": "sum_baca_dashboard_sql",
         "api:pull_rejected": "sum_baca_dashboard_sql",
@@ -76,7 +78,8 @@
         "web:approvals": "sum_baca_pending_sql",
         "web:": "sum_baca_dashboard_sql",
         "web:dashboard": "sum_baca_dashboard_sql",
-        "web:mechanic": "sum_baca_dashboard_sql"
+        "web:mechanic": "sum_baca_dashboard_sql",
+        "pemicu:penjagaOtomatis": "sum_baca_dashboard_sql"
       }
     }
   },
@@ -145,7 +148,7 @@
       "sheet_dasar": ["ApiTokens", "Config_Mechanics"],
       "sheet_per_aksi": {
         "api:pull_create_refs": ["Config_Units", "Config_Components", "Config_Jobs_Field", "Config_Jobs_Workshop", "Config_BaseSettings"],
-        "api:pull_my_wos": ["WorkOrderTeam", "WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_BaseSettings", "WoDetailTyreInspeksi", "WoDetailTyreRemoveInstal", "WoDetailTyreRepair"],
+        "api:pull_my_wos": ["WorkOrderTeam", "WorkOrders", "WorkOrders_Archive", "Config_Components", "Config_Units", "Config_BaseSettings", "Config_Jobs_Field", "Config_Jobs_Workshop", "WoDetailTyreInspeksi", "WoDetailTyreRemoveInstal", "WoDetailTyreRepair"],
         "api:pull_pending": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Config_BaseSettings", "WoDetailTyreInspeksi", "WoDetailTyreRemoveInstal", "WoDetailTyreRepair"],
         "api:pull_active": ["WorkOrders", "WorkOrderTeam", "Config_Components", "Config_Units", "Config_BaseSettings"],
         "api:pull_approved": ["WorkOrders", "WorkOrders_Archive", "WorkOrderTeam", "Config_Components", "Config_Units", "Approvals", "MechanicPoints"],
@@ -179,7 +182,7 @@
         }
       },
       "rpc_baca_per_aksi": {
-        "api:pull_my_wos": "kmb_baca_dashboard_sql",
+        "api:pull_my_wos": { "rpc": "kmb_baca_my_wos_sql", "token": true },
         "api:pull_pending": "kmb_baca_pending_sql",
         "api:pull_approved": "kmb_baca_dashboard_sql",
         "api:pull_rejected": "kmb_baca_dashboard_sql",
