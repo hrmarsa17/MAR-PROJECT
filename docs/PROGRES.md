@@ -12,6 +12,40 @@ Formatnya:
 
 ---
 
+### 2026-12-13 · Gabriel (+ Hermes) · bersama — payroll November 4 rumah: GAS vs abadiops
+- Berubah (hanya pemeriksaan; tidak ada tulis ke GAS/Sheets/Supabase, tidak ada `clasp push`):
+  1. Kode GAS terkunci tiap rumah di-clasp ke `D:/marbaru/gas-clone/` (di luar repo, sesuai `tools/kembar/README.md`): `kmbtra` v301, `kmbprojek` v49, `sum` v201. `kmbbupr` **tidak bisa** di-clone (`The caller does not permission`), jadi dipakai clone `kmbprojek` v49 — `workers/kmbbupr/gas/gas-kamar.js` menyatakan BUPR memakai GAS kmbprojek.
+  2. Kode yang sama dijalankan dua kali dengan `tools/kembar/gas-lokal.mjs`: (A) spreadsheet GAS langsung, (B) Supabase (cermin). Identitas uji diambil dari `Config_Mechanics` yang benar-benar aktif; token tidak pernah dicetak.
+     - KMB V2 (`kmb`, 16 Okt–15 Nov): 28 orang · 16.279 WO · 21.801,40 poin · **Rp 53.298.560** — GAS = abadiops, 0 baris hanya-satu-sisi.
+     - KMB Project (`kmb_projek`, 26 Okt–25 Nov): 23 · 1.545 · 4.595,08 · **Rp 10.220.334** — sama (termasuk artefak `VES-014` Rp 4 di dua sisi).
+     - KMB BUPR (`kmbbupr`, 26 Okt–25 Nov): 2 · 19 · 219,34 · **Rp 758.453** — sama.
+     - SUM V2 (`sum`, Nov kalender): GAS **0** vs abadiops **34 orang · 8.224 WO · 7.728,28 poin · Rp 81.153.970** — tidak sebanding.
+  3. Sebab SUM V2 dibuktikan: dengan kode terkunci yang sama, WO approved November = **3.765 dengan id identik di dua sumber**, `getRateForMechanic` = 10.000 di dua sisi, 42 mekanik di dua sisi. Yang berbeda hanya sheet `MechanicPoints`: `values.get` per kolom menunjukkan spreadsheet `sum` tinggal **13.191 baris terisi** dari 43.618 slot (id unik 13.186), `awarded_at` hanya 2026-07 (6.845), 2026-08 (4.633), 2026-12 (1.713) — **nol Sep/Okt/Nov**; Supabase `sum.mechanic_points` 43.618 baris dengan 30.429 id yang tidak ada di sheet. Jadi payroll GAS November kosong karena datanya hilang, bukan karena rumus/kode.
+  4. Bukti keluaran: `exports/payroll-november-gas-vs-abadiops.xlsx` (sheet Ringkasan, satu sheet per rumah, sheet Selisih) + bahan mentah `scratch/payroll-2-sumber-{kmb,kmb_projek,sum,kmbbupr}.json`.
+- Belum selesai / berikutnya:
+  - `docs/BUG-DICATAT.md` entri baru: baris `MechanicPoints` SUM hilang dari spreadsheet (±30.427 baris Sep–Nov) — tidak diperbaiki, hanya dicatat (aturan §1).
+  - Belum diputuskan apakah sheet SUM dipulihkan dari Supabase (butuh keputusan Gabriel; arah cermin sekarang sheet→Supabase, bukan sebaliknya).
+
+### 2026-12-13 · Gabriel (+ Hermes) · kmb-projek — periksa payroll Okt–Nov: GAS vs Supabase, sama persis
+- Berubah (hanya pemeriksaan, tidak ada kode/tulis ke GAS maupun Supabase):
+  1. Sidik 24 sheet `kmb_projek` (GAS live vs `cermin_header`): 20 sama, 4 beda — `WorkOrders` (4 WO Desember: `start_time`/`end_time`/`actual_hours`/`submitted_at`/`status` lebih baru di Supabase, arah cermin balik belum tertulis ke sheet), `ProcessedOps` (502 vs 506 baris), `AuditLogs` (9880 vs 9884), `ApiTokens` (32 baris, isi berubah). Tidak satu pun menyentuh data payroll Okt–Nov.
+  2. Hitung ulang payroll dengan aturan `PayrollService.js` (WO approved dari `WorkOrders_Archive`+`WorkOrders`, tanggal `superintendent_approved_at` || `created_at`, poin `MechanicPoints`, rate `getRateForMechanic(position)`, `idr = poin × rate`, akun uji disaring, ambang 16 Agu) atas **dua sumber** — GAS langsung dan cermin Supabase — periode cut-off 26:
+     - 26 Sep–25 Okt 2026: 23 mekanik · 1.254 baris · 13.805,42 poin · Rp 31.011.826 (kedua sumber)
+     - 26 Okt–25 Nov 2026: 23 mekanik · 1.545 baris · 4.595,08 poin · Rp 10.220.334 (kedua sumber)
+     - 26 Okt–11 Nov 13.15.55 WIB (sesaat sebelum xlsx dibuat): 22 mekanik · 808 baris · 2.334,70 poin · Rp 5.170.254 — **cocok 0 selisih** dengan `Payroll_26_Okt___25_Nov_2026.xlsx`
+  3. Perbandingan tingkat baris: 0 baris hanya di satu sisi, 0 poin berbeda, 0 mekanik berselisih. Kesimpulan: data payroll Okt–Nov di GAS dan Supabase **sudah sama**; selisih angka terhadap xlsx semata karena xlsx dibuat 11 Nov (periode belum tutup).
+- Alat: `scratch/sidik-gas.mjs`, `scratch/banding-payroll.mjs`, `scratch/beda-sheet.mjs` (read-only; kunci hanya dari `abadiops.env`, tidak dicetak).
+- Belum selesai / berikutnya: -
+
+### 2026-12-11 · Gabriel (+ Antigravity) · bersama (sum & kmbtra) — cegah `cermin_tulis` memotong tabel lewat RPC parsial & pulihkan `sum.mechanic_points`
+- Berubah:
+  1. Akar masalah teridentifikasi: `pemicu:penjagaOtomatis` diarahkan ke `*_baca_dashboard_sql` (yang hanya memuat `MechanicPoints` 45 hari terakhir). Saat `penjagaOtomatis` (18:07 WIB, 10 & 11 Des) menemukan `WO-1792641336681-681` (approved 23 Okt, >45 hari) di `sum.work_orders` dan menulis poinnya lewat `cermin_tulis`, `cermin_tulis` menghapus semua baris `baris > jumlah_baris + 1` (~31.838 baris dari 16 Agu–10 Des ikut terhapus).
+  2. `workers/bersama/gas-rumah.js`: tambah parameter `izinkanRpc = true` pada `putaran()` dan paksa `izinkanRpc: false` di `jalankanDanSimpan()`, sehingga jalur tulis/cron tidak pernah memakai RPC baca parsial (`rpc_baca_per_aksi`).
+  3. `config/rumah.json`: hapus `"pemicu:penjagaOtomatis"` dari `rpc_baca_per_aksi` pada `sum` dan `kmbtra`.
+  4. Pemulihan `sum.mechanic_points`: gabungkan `baris 2..11778` (identik cadangan) + `30.130` baris dari `cad_sum_20261204_0920.mechanic_points` + backfill `1.711` baris (`798` WO approved sejak 4 Des menggunakan `scoring_snapshots` & `work_order_team`, rumus terverifikasi cocok 300/300 terhadap cadangan Des 2026). Total: `43.618` baris, `0` WO approved tanpa poin.
+  5. Deploy ulang `abadiops-sum` (`5d64752f-dc9e-42b7-a8e5-8c241aa12355`) dan `abadiops-kmb` (`d5dba733-ce02-4a68-a8a8-9b43a404e55b`).
+- Belum selesai / berikutnya: pantau `penjagaOtomatis` berikutnya (`06:07` WIB) untuk memastikan `sum.mechanic_points` tidak terpotong lagi; arsipkan `WO-1792641336681-681` dari `sum.work_orders` bila perlu.
+
 ### 2026-12-10 · Gabriel (+ Antigravity) · bersama (kmbtra & sum) — selesaikan `data.wo_id` HP, `pull_my_wos` per-mekanik, dan `penjagaOtomatis` SUM
 - Berubah:
   1. `workers/bersama/gas-rumah.js`: koreksi pembacaan `wo_id` dari PWA SW (`isi.data?.wo_id || isi.wo_id || isi.payload?.wo_id`) — entri 9 Des (`119bdbe`) keliru membaca `isi.payload.wo_id` saja sehingga `sheet_jarang_wo` belum aktif untuk approve dari HP; kini aktif untuk keempat rumah.
